@@ -14,7 +14,7 @@ Tech Debt Night Crew is a crash-safe TypeScript / Node.js (`>=22.18.0`) scaffold
 
 ```bash
 cp .env.example .env
-npm ci
+npm ci --ignore-scripts
 ```
 
 ## How to run
