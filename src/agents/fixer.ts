@@ -1,14 +1,10 @@
 import type { FixPlan } from "./planner.js";
 
 /**
- * Fixer agent interface: hands a fix plan to Tirion (external coding-agent CLI).
- *
- * Real Tirion execution requirements (not yet wired):
- * - Provider login / active authentication for the Tirion CLI
+ * Requirements for invoking Tirion headlessly against an isolated worktree:
+ * - Active provider login / credentials in the worker environment (inheritEnv: true)
  * - Outbound network access to the model provider endpoint
- * - Isolated git repo worktree checked out to `plan.branchName`
- * - Unstripped credentials in the subagent environment (do NOT set `inheritEnv: false`
- *   without explicitly forwarding the required provider/auth env vars or login session)
+ * - Isolated git worktree checked out to `nightshift/fix-<issueKey>`
  */
 export interface TirionLaunchRequirements {
   readonly providerLoginRequired: true;
@@ -17,21 +13,38 @@ export interface TirionLaunchRequirements {
   readonly preserveCredentials: true;
 }
 
+export interface FixerIssueInput {
+  readonly jobId: string;
+  readonly issueKey: string;
+  readonly rule: string;
+  readonly message: string;
+  readonly filePath: string;
+  readonly line?: number;
+  readonly ruleDescription?: string;
+  readonly retryFeedback?: string;
+}
+
 export interface FixerInput {
   readonly plan: FixPlan;
   readonly requirements: TirionLaunchRequirements;
 }
 
+export type FixerOutcomeStatus = "fixed" | "rejected" | "failed";
+
 export interface FixerResult {
+  readonly status: FixerOutcomeStatus;
   readonly issueKey: string;
   readonly branchName: string;
+  readonly worktreePath: string;
   readonly changedFiles: readonly string[];
-  readonly commitSha?: string;
+  readonly diffLines: number;
   readonly summary: string;
+  readonly reason?: string;
+  readonly sessionId?: string;
+  readonly testOutput?: string;
 }
 
 export interface FixerAgent {
   readonly role: "fixer";
-  applyFix(input: FixerInput): Promise<FixerResult>;
+  applyFix(input: FixerIssueInput): Promise<FixerResult>;
 }
-

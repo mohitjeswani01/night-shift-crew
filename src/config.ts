@@ -24,6 +24,18 @@ function readNonBlank(
   return trimmed;
 }
 
+function readOptionalNonBlank(
+  env: NodeJS.ProcessEnv,
+  key: string
+): string | undefined {
+  const raw = env[key];
+  if (raw === undefined) {
+    return undefined;
+  }
+  const trimmed = raw.trim();
+  return trimmed.length === 0 ? undefined : trimmed;
+}
+
 function readPositiveInt(
   env: NodeJS.ProcessEnv,
   key: string,
@@ -40,6 +52,43 @@ function readPositiveInt(
   const parsed = Number.parseInt(trimmed, 10);
   if (!Number.isSafeInteger(parsed) || parsed <= 0) {
     throw new ConfigValidationError(`${key} must be a positive integer`);
+  }
+  return parsed;
+}
+
+function readNonNegativeInt(
+  env: NodeJS.ProcessEnv,
+  key: string,
+  fallback: number
+): number {
+  const raw = env[key];
+  if (raw === undefined) {
+    return fallback;
+  }
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    throw new ConfigValidationError(`${key} must be a non-negative integer`);
+  }
+  const parsed = Number.parseInt(trimmed, 10);
+  if (!Number.isSafeInteger(parsed) || parsed < 0) {
+    throw new ConfigValidationError(`${key} must be a non-negative integer`);
+  }
+  return parsed;
+}
+
+function readPositiveNumber(
+  env: NodeJS.ProcessEnv,
+  key: string,
+  fallback: number
+): number {
+  const raw = env[key];
+  if (raw === undefined) {
+    return fallback;
+  }
+  const trimmed = raw.trim();
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new ConfigValidationError(`${key} must be a positive number`);
   }
   return parsed;
 }
@@ -65,8 +114,40 @@ function readBoolean(
   );
 }
 
+function readRepoSlug(
+  env: NodeJS.ProcessEnv,
+  key: string,
+  fallback: string
+): string {
+  const value = readNonBlank(env, key, fallback);
+  if (!/^[^/\s]+\/[^/\s]+$/.test(value)) {
+    throw new ConfigValidationError(`${key} must be formatted as owner/name`);
+  }
+  return value;
+}
+
+function readOptionalHttpsUrl(
+  env: NodeJS.ProcessEnv,
+  key: string
+): string | undefined {
+  const value = readOptionalNonBlank(env, key);
+  if (value === undefined) {
+    return undefined;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new ConfigValidationError(`${key} must be a valid URL`);
+  }
+  if (parsed.protocol !== "https:") {
+    throw new ConfigValidationError(`${key} must use https://`);
+  }
+  return parsed.toString();
+}
+
 /**
- * Load and validate non-secret runtime configuration from environment variables.
+ * Load and validate runtime configuration from environment variables.
  */
 export function loadConfig(
   env: NodeJS.ProcessEnv = process.env,
@@ -77,31 +158,83 @@ export function loadConfig(
     readNonBlank(env, "NIGHT_CREW_STATE_DIR", ".crew-state")
   );
   const runsDir = resolve(cwd, readNonBlank(env, "NIGHT_CREW_RUNS_DIR", "runs"));
-  const repoWorktree = resolve(
+  const workspacesDir = resolve(
     cwd,
-    readNonBlank(env, "NIGHT_CREW_WORKTREE", cwd)
+    readNonBlank(env, "NIGHT_CREW_WORKSPACES_DIR", ".workspaces")
   );
-  const maxJobsPerNight = readPositiveInt(env, "NIGHT_CREW_MAX_JOBS", 5);
-  const sonarProjectKey = readNonBlank(
+  const targetRepo = readRepoSlug(env, "TARGET_REPO", "owner/repo");
+  const targetBaseBranch = readNonBlank(env, "TARGET_BASE_BRANCH", "main");
+  const targetRepoDir = resolve(
+    cwd,
+    readNonBlank(env, "TARGET_REPO_DIR", cwd)
+  );
+  const targetTestCommand = readOptionalNonBlank(env, "TARGET_TEST_COMMAND");
+
+  const sonarOrg = readNonBlank(env, "SONAR_ORG", "mohitjeswani01");
+  const sonarTargetProjectKey = readNonBlank(
     env,
-    "SONAR_PROJECT_KEY",
+    "SONAR_TARGET_PROJECT_KEY",
     "mohitjeswani01_night-shift-crew"
   );
-  const sonarOrganization = readNonBlank(
+  const sonarToken = readOptionalNonBlank(env, "SONAR_TOKEN");
+  const githubToken = readOptionalNonBlank(env, "GITHUB_TOKEN");
+
+  const maxJobsPerRun = readPositiveInt(env, "MAX_JOBS_PER_RUN", 5);
+  const maxFilesPerFix = readPositiveInt(env, "MAX_FILES_PER_FIX", 2);
+  const maxDiffLines = readPositiveInt(env, "MAX_DIFF_LINES", 120);
+  const jobTimeoutMin = readPositiveInt(env, "JOB_TIMEOUT_MIN", 10);
+  const cooldownSec = readNonNegativeInt(env, "COOLDOWN_SEC", 15);
+  const runDurationHours = readPositiveNumber(env, "RUN_DURATION_HOURS", 6);
+  const discordWebhookUrl = readOptionalHttpsUrl(env, "DISCORD_WEBHOOK_URL");
+
+  const tirionCommand = readNonBlank(env, "TIRION_COMMAND", "tirion");
+  const tirionProvider = readNonBlank(
     env,
-    "SONAR_ORGANIZATION",
-    "mohitjeswani01"
+    "TIRION_PROVIDER",
+    "github-copilot"
   );
+  const tirionModel = readNonBlank(env, "TIRION_MODEL", "gpt-4o-mini");
   const dryRun = readBoolean(env, "NIGHT_CREW_DRY_RUN", false);
 
   return {
     stateDir,
     runsDir,
-    maxJobsPerNight,
-    sonarProjectKey,
-    sonarOrganization,
-    repoWorktree,
+    workspacesDir,
+    targetRepo,
+    targetBaseBranch,
+    targetRepoDir,
+    ...(targetTestCommand !== undefined ? { targetTestCommand } : {}),
+    sonarOrg,
+    sonarTargetProjectKey,
+    ...(sonarToken !== undefined ? { sonarToken } : {}),
+    ...(githubToken !== undefined ? { githubToken } : {}),
+    maxJobsPerRun,
+    maxFilesPerFix,
+    maxDiffLines,
+    jobTimeoutMin,
+    cooldownSec,
+    runDurationHours,
+    ...(discordWebhookUrl !== undefined ? { discordWebhookUrl } : {}),
+    tirionCommand,
+    tirionProvider,
+    tirionModel,
     dryRun
   };
 }
 
+/**
+ * Verify that live external API credentials and target repository settings are populated.
+ */
+export function validateLiveConfig(config: CrewConfig): void {
+  if (config.targetRepo === "owner/repo") {
+    throw new ConfigValidationError(
+      "TARGET_REPO must be set to a real owner/name repository"
+    );
+  }
+  if (!config.sonarToken) {
+    throw new ConfigValidationError("SONAR_TOKEN is required for live runs");
+  }
+  if (!config.githubToken) {
+    throw new ConfigValidationError("GITHUB_TOKEN is required for live runs");
+  }
+}

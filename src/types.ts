@@ -54,10 +54,24 @@ export interface RunLogEntry {
 export interface CrewConfig {
   readonly stateDir: string;
   readonly runsDir: string;
-  readonly maxJobsPerNight: number;
-  readonly sonarProjectKey: string;
-  readonly sonarOrganization: string;
-  readonly repoWorktree: string;
+  readonly workspacesDir: string;
+  readonly targetRepo: string;
+  readonly targetBaseBranch: string;
+  readonly targetRepoDir: string;
+  readonly targetTestCommand?: string;
+  readonly sonarOrg: string;
+  readonly sonarTargetProjectKey: string;
+  readonly sonarToken?: string;
+  readonly githubToken?: string;
+  readonly maxJobsPerRun: number;
+  readonly maxFilesPerFix: number;
+  readonly maxDiffLines: number;
+  readonly jobTimeoutMin: number;
+  readonly cooldownSec: number;
+  readonly runDurationHours: number;
+  readonly discordWebhookUrl?: string;
+  readonly tirionCommand: string;
+  readonly tirionProvider: string;
+  readonly tirionModel: string;
   readonly dryRun: boolean;
 }
-

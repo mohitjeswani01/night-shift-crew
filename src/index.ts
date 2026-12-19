@@ -1,4 +1,22 @@
-export { ConfigValidationError, loadConfig } from "./config.js";
+export {
+  ConfigValidationError,
+  loadConfig,
+  validateLiveConfig
+} from "./config.js";
+export {
+  execCommand,
+  runGit,
+  type CommandResult,
+  type CommandRunOptions,
+  type CommandRunner
+} from "./exec.js";
+export {
+  buildTirionPrompt,
+  createTirionFixer,
+  parseTirionResultJson,
+  type TirionFixerOptions,
+  type TirionResultSummary
+} from "./fixer.js";
 export {
   JobStore,
   writeFileAtomic,
@@ -39,6 +57,17 @@ export {
   type JobExecutionResult,
   type StepHandler
 } from "./workflow.js";
+export {
+  branchNameForIssue,
+  ensureIssueWorktree,
+  measureWorktreeDiff,
+  resetWorktree,
+  sanitizeIssueKey,
+  worktreePathForIssue,
+  type EnsureWorktreeInput,
+  type WorktreeDiffStats,
+  type WorktreeSpec
+} from "./worktree.js";
 export type {
   ScoutAgent,
   ScoutQuery,
@@ -49,6 +78,8 @@ export type { FixPlan, PlannerAgent, PlannerInput } from "./agents/planner.js";
 export type {
   FixerAgent,
   FixerInput,
+  FixerIssueInput,
+  FixerOutcomeStatus,
   FixerResult,
   TirionLaunchRequirements
 } from "./agents/fixer.js";
@@ -63,4 +94,3 @@ export type {
   ReportResult,
   ReporterAgent
 } from "./agents/reporter.js";
-
