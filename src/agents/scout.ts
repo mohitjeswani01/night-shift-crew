@@ -1,14 +1,30 @@
+export type SonarIssueType =
+  | "CODE_SMELL"
+  | "BUG"
+  | "VULNERABILITY"
+  | "SECURITY_HOTSPOT";
+
+export type SonarSeverity =
+  | "INFO"
+  | "MINOR"
+  | "MAJOR"
+  | "CRITICAL"
+  | "BLOCKER";
+
 /**
- * Scout agent interface: discovers candidate SonarQube issues for overnight remediation.
- * Typed stub only — live SonarQube fetching will be wired in a later step.
+ * Candidate issue discovered from SonarQube Cloud.
  */
 export interface SonarIssueCandidate {
   readonly issueKey: string;
   readonly rule: string;
-  readonly severity: "INFO" | "MINOR" | "MAJOR" | "CRITICAL" | "BLOCKER";
+  readonly type: SonarIssueType;
+  readonly severity: SonarSeverity;
   readonly component: string;
+  readonly filePath: string;
   readonly line?: number;
+  readonly effort?: string;
   readonly message: string;
+  readonly multiFileFlow: boolean;
 }
 
 export interface ScoutQuery {
@@ -19,11 +35,14 @@ export interface ScoutQuery {
 
 export interface ScoutResult {
   readonly issues: readonly SonarIssueCandidate[];
+  readonly totalFetched: number;
+  readonly skippedInLedger: number;
   readonly scannedAt: string;
 }
 
 export interface ScoutAgent {
   readonly role: "scout";
   discover(query: ScoutQuery): Promise<ScoutResult>;
+  fetchIssueByKey(issueKey: string): Promise<SonarIssueCandidate>;
+  fetchRuleDescription(ruleKey: string): Promise<string | undefined>;
 }
-

@@ -1,6 +1,10 @@
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ConfigValidationError, loadConfig } from "../src/config.js";
+import {
+  ConfigValidationError,
+  loadConfig,
+  validateLiveConfig
+} from "../src/config.js";
 
 describe("loadConfig", () => {
   it("loads default values resolved against cwd", () => {
@@ -10,10 +14,21 @@ describe("loadConfig", () => {
     expect(cfg).toEqual({
       stateDir: resolve(cwd, ".crew-state"),
       runsDir: resolve(cwd, "runs"),
-      maxJobsPerNight: 5,
-      sonarProjectKey: "mohitjeswani01_night-shift-crew",
-      sonarOrganization: "mohitjeswani01",
-      repoWorktree: cwd,
+      workspacesDir: resolve(cwd, ".workspaces"),
+      targetRepo: "owner/repo",
+      targetBaseBranch: "main",
+      targetRepoDir: cwd,
+      sonarOrg: "mohitjeswani01",
+      sonarTargetProjectKey: "mohitjeswani01_night-shift-crew",
+      maxJobsPerRun: 5,
+      maxFilesPerFix: 2,
+      maxDiffLines: 120,
+      jobTimeoutMin: 10,
+      cooldownSec: 15,
+      runDurationHours: 6,
+      tirionCommand: "tirion",
+      tirionProvider: "github-copilot",
+      tirionModel: "gpt-4o-mini",
       dryRun: false
     });
   });
@@ -24,10 +39,25 @@ describe("loadConfig", () => {
       {
         NIGHT_CREW_STATE_DIR: "custom-state",
         NIGHT_CREW_RUNS_DIR: "custom-runs",
-        NIGHT_CREW_MAX_JOBS: "12",
-        SONAR_PROJECT_KEY: "org_repo",
-        SONAR_ORGANIZATION: "org",
-        NIGHT_CREW_WORKTREE: "worktree",
+        NIGHT_CREW_WORKSPACES_DIR: "custom-ws",
+        TARGET_REPO: "acme/service",
+        TARGET_BASE_BRANCH: "develop",
+        TARGET_REPO_DIR: "target-checkout",
+        TARGET_TEST_COMMAND: "npm test",
+        SONAR_ORG: "acme",
+        SONAR_TARGET_PROJECT_KEY: "acme_service",
+        SONAR_TOKEN: "sqp_placeholder",
+        GITHUB_TOKEN: "ghp_placeholder",
+        MAX_JOBS_PER_RUN: "12",
+        MAX_FILES_PER_FIX: "3",
+        MAX_DIFF_LINES: "200",
+        JOB_TIMEOUT_MIN: "15",
+        COOLDOWN_SEC: "0",
+        RUN_DURATION_HOURS: "4.5",
+        DISCORD_WEBHOOK_URL: "https://discord.com/api/webhooks/123/abc",
+        TIRION_COMMAND: "/usr/local/bin/tirion",
+        TIRION_PROVIDER: "anthropic",
+        TIRION_MODEL: "claude-haiku-4.5",
         NIGHT_CREW_DRY_RUN: "1"
       },
       cwd
@@ -36,36 +66,89 @@ describe("loadConfig", () => {
     expect(cfg).toEqual({
       stateDir: resolve(cwd, "custom-state"),
       runsDir: resolve(cwd, "custom-runs"),
-      maxJobsPerNight: 12,
-      sonarProjectKey: "org_repo",
-      sonarOrganization: "org",
-      repoWorktree: resolve(cwd, "worktree"),
+      workspacesDir: resolve(cwd, "custom-ws"),
+      targetRepo: "acme/service",
+      targetBaseBranch: "develop",
+      targetRepoDir: resolve(cwd, "target-checkout"),
+      targetTestCommand: "npm test",
+      sonarOrg: "acme",
+      sonarTargetProjectKey: "acme_service",
+      sonarToken: "sqp_placeholder",
+      githubToken: "ghp_placeholder",
+      maxJobsPerRun: 12,
+      maxFilesPerFix: 3,
+      maxDiffLines: 200,
+      jobTimeoutMin: 15,
+      cooldownSec: 0,
+      runDurationHours: 4.5,
+      discordWebhookUrl: "https://discord.com/api/webhooks/123/abc",
+      tirionCommand: "/usr/local/bin/tirion",
+      tirionProvider: "anthropic",
+      tirionModel: "claude-haiku-4.5",
       dryRun: true
     });
+
+    expect(() => {
+      validateLiveConfig(cfg);
+    }).not.toThrow();
 
     expect(loadConfig({ NIGHT_CREW_DRY_RUN: "false" }, cwd).dryRun).toBe(false);
     expect(loadConfig({ NIGHT_CREW_DRY_RUN: "0" }, cwd).dryRun).toBe(false);
     expect(loadConfig({ NIGHT_CREW_DRY_RUN: "TRUE" }, cwd).dryRun).toBe(true);
   });
 
-  it("rejects blank strings", () => {
+  it("rejects blank strings and invalid repo or webhook URLs", () => {
     expect(() =>
-      loadConfig({ SONAR_PROJECT_KEY: "   " }, "/tmp/demo")
+      loadConfig({ SONAR_TARGET_PROJECT_KEY: "   " }, "/tmp/demo")
+    ).toThrow(ConfigValidationError);
+    expect(() =>
+      loadConfig({ TARGET_REPO: "invalid-slug" }, "/tmp/demo")
+    ).toThrow(ConfigValidationError);
+    expect(() =>
+      loadConfig({ DISCORD_WEBHOOK_URL: "not-a-url" }, "/tmp/demo")
+    ).toThrow(ConfigValidationError);
+    expect(() =>
+      loadConfig(
+        { DISCORD_WEBHOOK_URL: "http://insecure.example/hook" },
+        "/tmp/demo"
+      )
     ).toThrow(ConfigValidationError);
   });
 
-  it("rejects non-positive or non-integer NIGHT_CREW_MAX_JOBS", () => {
+  it("rejects invalid numeric and boolean bounds", () => {
     for (const bad of ["0", "-3", "1.5", "abc", ""]) {
       expect(() =>
-        loadConfig({ NIGHT_CREW_MAX_JOBS: bad }, "/tmp/demo")
+        loadConfig({ MAX_JOBS_PER_RUN: bad }, "/tmp/demo")
       ).toThrow(ConfigValidationError);
     }
-  });
-
-  it("rejects invalid NIGHT_CREW_DRY_RUN values", () => {
+    expect(() =>
+      loadConfig({ COOLDOWN_SEC: "-1" }, "/tmp/demo")
+    ).toThrow(ConfigValidationError);
+    expect(() =>
+      loadConfig({ RUN_DURATION_HOURS: "0" }, "/tmp/demo")
+    ).toThrow(ConfigValidationError);
     expect(() =>
       loadConfig({ NIGHT_CREW_DRY_RUN: "yes" }, "/tmp/demo")
     ).toThrow(ConfigValidationError);
   });
-});
 
+  it("validates required live fields in validateLiveConfig", () => {
+    const base = loadConfig({}, "/tmp/demo");
+    expect(() => {
+      validateLiveConfig(base);
+    }).toThrow("TARGET_REPO");
+
+    const withRepo = loadConfig({ TARGET_REPO: "acme/app" }, "/tmp/demo");
+    expect(() => {
+      validateLiveConfig(withRepo);
+    }).toThrow("SONAR_TOKEN");
+
+    const withSonar = loadConfig(
+      { TARGET_REPO: "acme/app", SONAR_TOKEN: "tok" },
+      "/tmp/demo"
+    );
+    expect(() => {
+      validateLiveConfig(withSonar);
+    }).toThrow("GITHUB_TOKEN");
+  });
+});

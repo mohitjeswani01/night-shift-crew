@@ -1,9 +1,5 @@
 import type { SonarIssueCandidate } from "./scout.js";
 
-/**
- * Planner agent interface: turns a discovered SonarQube issue into an isolated fix plan.
- * Typed stub only — no LLM or heuristic planning logic yet.
- */
 export interface FixPlan {
   readonly issueKey: string;
   readonly branchName: string;
@@ -12,13 +8,29 @@ export interface FixPlan {
   readonly acceptanceChecks: readonly string[];
 }
 
-export interface PlannerInput {
+export interface PlannedCandidate {
   readonly issue: SonarIssueCandidate;
-  readonly baseBranch: string;
+  readonly reason: string;
+  readonly riskScore: number;
+  readonly estimatedEffortMin: number;
+}
+
+export interface SkippedCandidate {
+  readonly issue: SonarIssueCandidate;
+  readonly reason: string;
+}
+
+export interface PlannerBatchInput {
+  readonly issues: readonly SonarIssueCandidate[];
+}
+
+export interface PlannerBatchResult {
+  readonly approved: readonly PlannedCandidate[];
+  readonly skipped: readonly SkippedCandidate[];
+  readonly needsYou: readonly SkippedCandidate[];
 }
 
 export interface PlannerAgent {
   readonly role: "planner";
-  plan(input: PlannerInput): Promise<FixPlan>;
+  planBatch(input: PlannerBatchInput): Promise<PlannerBatchResult>;
 }
-
