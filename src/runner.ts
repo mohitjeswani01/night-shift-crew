@@ -30,6 +30,8 @@ import {
   type PreflightOptions,
   type PreflightReport
 } from "./preflight.js";
+import { generateMorningReport } from "./reporter.js";
+import { loadRunFacts } from "./run-facts.js";
 import { createSonarScout } from "./scout.js";
 import type { CrewConfig } from "./types.js";
 import { createSonarVerifier } from "./verifier.js";
@@ -388,6 +390,9 @@ function buildRunnerStepHandlers(params: {
   verifier: VerifierAgent;
   logger: JsonlStepLogger;
   runId: string;
+  getRetryCount?: (jobId: string) => number;
+  recordRetryStart?: (jobId: string) => void;
+  ensurePrLabel?: (prNumber: number) => Promise<void>;
 }): CrewStepHandlers {
   return {
     discovered: (_input, ctx) => {
@@ -467,17 +472,24 @@ function buildRunnerStepHandlers(params: {
       const verification = await params.verifier.verify({
         issue: toFixerIssueInput(jobId, issue, ruleDescription),
         fix,
-        fixer: params.fixer
+        fixer: params.fixer,
+        retryCount: params.getRetryCount?.(jobId) ?? 0,
+        onRetryStart: () => {
+          params.recordRetryStart?.(jobId);
+        }
       });
       return {
         step: "verified",
         verification: verification as unknown as JsonObject
       };
     },
-    pr_opened: (_input, ctx) => {
+    pr_opened: async (_input, ctx) => {
       const verification = asVerificationResult(
         ctx?.completedStepOutputs.verified?.verification
       );
+      if (verification?.prNumber !== undefined && params.ensurePrLabel) {
+        await params.ensurePrLabel(verification.prNumber);
+      }
       return {
         step: "pr_opened",
         opened: verification?.prNumber !== undefined,
@@ -959,6 +971,29 @@ export async function runNightCrew(
       clock,
       state
     );
+    const ensurePrLabel =
+      !deps.verifier && config.githubToken
+        ? async (prNumber: number): Promise<void> => {
+            await fetchJsonWithRetry<unknown>(
+              `${GITHUB_API_BASE}/repos/${config.targetRepo}/issues/${String(prNumber)}/labels`,
+              {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${config.githubToken ?? ""}`,
+                  Accept: "application/vnd.github+json",
+                  "Content-Type": "application/json",
+                  "User-Agent": "night-shift-crew"
+                },
+                body: JSON.stringify({ labels: ["night-shift"] })
+              },
+              {
+                ...(deps.fetchFn !== undefined ? { fetchFn: deps.fetchFn } : {}),
+                ...(deps.sleep !== undefined ? { sleep: deps.sleep } : {})
+              }
+            );
+          }
+        : undefined;
+    const runnerRef: { current?: CrewWorkflowRunner } = {};
     const workflowRunner = createCrewWorkflowRunner({
       stateDir: config.stateDir,
       logger,
@@ -967,9 +1002,16 @@ export async function runNightCrew(
         fixer: agents.countedFixer,
         verifier: agents.verifier,
         logger,
-        runId
+        runId,
+        getRetryCount: (jobId) =>
+          runnerRef.current?.jobStore.get(jobId)?.retryCount ?? 0,
+        recordRetryStart: (jobId) => {
+          runnerRef.current?.jobStore.updatePointers(jobId, { retryCount: 1 });
+        },
+        ...(ensurePrLabel !== undefined ? { ensurePrLabel } : {})
       })
     });
+    runnerRef.current = workflowRunner;
     const runSingleJob = createJobOutcomeUpdater(state);
     const deadlineMs = startedAtMs + config.runDurationHours * 3_600_000;
 
@@ -1137,6 +1179,30 @@ export async function runNightCrew(
         counts: { ...state.counts }
       }
     });
+
+    try {
+      const facts = loadRunFacts({
+        runsDir: config.runsDir,
+        stateDir: config.stateDir,
+        runId,
+        heartbeatIntervalSec: config.heartbeatIntervalSec
+      });
+      await generateMorningReport({
+        facts,
+        reportsDir: resolve(config.runsDir, "reports"),
+        logger,
+        ...(config.discordWebhookUrl !== undefined
+          ? { discordWebhookUrl: config.discordWebhookUrl }
+          : {}),
+        ...(deps.fetchFn !== undefined ? { fetchFn: deps.fetchFn } : {})
+      });
+    } catch (error) {
+      logger.logEvent({
+        event: "reporter.fallback",
+        runId,
+        data: { reason: error instanceof Error ? error.message : String(error) }
+      });
+    }
 
     return summary;
   } finally {

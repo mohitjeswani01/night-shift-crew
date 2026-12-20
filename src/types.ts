@@ -22,6 +22,7 @@ export interface JobMetadata {
   readonly threadId: string;
   readonly runId?: string;
   readonly checkpointId?: string;
+  readonly retryCount?: number;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -65,6 +66,8 @@ export type CrewLogEventType =
   | "scout.completed"
   | "planner.completed"
   | "job.completed"
+  | "reporter.fallback"
+  | "reporter.webhook_failed"
   | "error";
 
 export interface CrewLogEvent {

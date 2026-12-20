@@ -74,6 +74,39 @@ export {
   type PreflightReport
 } from "./preflight.js";
 export {
+  buildDeterministicNarrative,
+  buildDiscordWebhookMessage,
+  escapeHtml,
+  generateMorningReport,
+  parseReportArgs,
+  renderHtmlReport,
+  renderMarkdownReport,
+  runReportCli,
+  validateNarrativeAgainstFacts,
+  type GenerateMorningReportOptions,
+  type GeneratedReportResult,
+  type NarrativeValidationResult,
+  type ReporterNarrative
+} from "./reporter.js";
+export {
+  findLatestRunId,
+  formatDuration,
+  formatRunSummaryText,
+  loadRunFacts,
+  type JobFact,
+  type LoadRunFactsOptions,
+  type LogGap,
+  type NeedsYouItem,
+  type RunFacts,
+  type SkippedIssueFact,
+  type TimelineEvent
+} from "./run-facts.js";
+export {
+  parseRunSummaryArgs,
+  runSummaryCli,
+  type RunSummaryCliArgs
+} from "./run-summary.js";
+export {
   applyRunnerOverrides,
   classifyFatalError,
   classifyFatalReason,

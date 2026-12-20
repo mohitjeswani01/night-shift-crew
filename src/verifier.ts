@@ -43,6 +43,7 @@ export interface SonarVerifierOptions {
 interface GitHubPrResponse {
   readonly number: number;
   readonly html_url: string;
+  readonly labels?: ReadonlyArray<{ readonly name?: string }>;
 }
 
 interface SonarGateConditionRaw {
@@ -259,6 +260,22 @@ export function createSonarVerifier(
     );
   }
 
+  async function ensurePrNightShiftLabel(
+    prNumber: number,
+    existingLabels?: ReadonlyArray<{ readonly name?: string }>
+  ): Promise<void> {
+    if (existingLabels?.some((label) => label.name === "night-shift")) {
+      return;
+    }
+    await githubJson<unknown>(
+      `/repos/${options.targetRepo}/issues/${String(prNumber)}/labels`,
+      {
+        method: "POST",
+        body: JSON.stringify({ labels: ["night-shift"] })
+      }
+    );
+  }
+
   async function ensurePullRequest(
     issue: FixerIssueInput,
     fix: FixerResult
@@ -273,6 +290,7 @@ export function createSonarVerifier(
     );
     const first = existing[0];
     if (first !== undefined) {
+      await ensurePrNightShiftLabel(first.number, first.labels);
       return { prNumber: first.number, prUrl: first.html_url };
     }
 
@@ -289,13 +307,7 @@ export function createSonarVerifier(
       }
     );
 
-    await githubJson<unknown>(
-      `/repos/${options.targetRepo}/issues/${String(created.number)}/labels`,
-      {
-        method: "POST",
-        body: JSON.stringify({ labels: ["night-shift"] })
-      }
-    );
+    await ensurePrNightShiftLabel(created.number, created.labels);
 
     return { prNumber: created.number, prUrl: created.html_url };
   }
@@ -381,9 +393,13 @@ export function createSonarVerifier(
 
       logStep(options.logger, issue, "verified", "started", pr.prUrl);
       let gate = await pollQualityGate(pr.prNumber);
-      let retried = false;
+      const alreadyRetried = (input.retryCount ?? 0) >= 1;
+      let retried = alreadyRetried;
 
-      if (gate.gateStatus === "ERROR" || gate.gateStatus === "WARN") {
+      if (
+        (gate.gateStatus === "ERROR" || gate.gateStatus === "WARN") &&
+        !alreadyRetried
+      ) {
         retried = true;
         const feedback = formatFailingConditions(gate.conditions);
         const retryFix = await fixer.applyFix({
@@ -391,6 +407,8 @@ export function createSonarVerifier(
           retryFeedback: feedback
         });
         if (retryFix.status === "fixed") {
+          // Durably record retryCount=1 BEFORE pushing so a SIGKILL resume never retries twice.
+          await input.onRetryStart?.();
           await commitAndPushWorktree(
             retryFix.worktreePath,
             retryFix.branchName,

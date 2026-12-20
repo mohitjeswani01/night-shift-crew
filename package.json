@@ -14,6 +14,8 @@
     "test:coverage": "vitest run --coverage",
     "fix-one": "node dist/fix-one.js",
     "preflight": "node dist/preflight.js",
+    "report": "node dist/reporter.js",
+    "run:summary": "node dist/run-summary.js",
     "start": "node dist/runner.js"
   },
   "dependencies": {

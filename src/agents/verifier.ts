@@ -13,6 +13,8 @@ export interface VerificationInput {
   readonly issue: FixerIssueInput;
   readonly fix: FixerResult;
   readonly fixer: FixerAgent;
+  readonly retryCount?: number;
+  readonly onRetryStart?: () => Promise<void> | void;
 }
 
 export interface VerificationResult {

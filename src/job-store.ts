@@ -25,6 +25,7 @@ export interface CreateJobInput {
 export interface JobPointerUpdate {
   readonly runId?: string;
   readonly checkpointId?: string;
+  readonly retryCount?: number;
 }
 
 interface JobStoreFile {
@@ -142,6 +143,9 @@ export class JobStore {
       ...(pointers.runId !== undefined ? { runId: pointers.runId } : {}),
       ...(pointers.checkpointId !== undefined
         ? { checkpointId: pointers.checkpointId }
+        : {}),
+      ...(pointers.retryCount !== undefined
+        ? { retryCount: pointers.retryCount }
         : {}),
       updatedAt: this.clock().toISOString()
     };

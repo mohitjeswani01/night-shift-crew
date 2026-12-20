@@ -151,7 +151,13 @@ describe("SonarQube Verifier", () => {
 
       if (url.includes("/pulls?") && method === "GET") {
         return Promise.resolve(
-          jsonRes([{ number: 12, html_url: "https://github.com/acme/app/pull/12" }])
+          jsonRes([
+            {
+              number: 12,
+              html_url: "https://github.com/acme/app/pull/12",
+              labels: [{ name: "night-shift" }]
+            }
+          ])
         );
       }
       if (url.includes("/api/qualitygates/project_status")) {
@@ -228,7 +234,13 @@ describe("SonarQube Verifier", () => {
 
       if (url.includes("/pulls?") && method === "GET") {
         return Promise.resolve(
-          jsonRes([{ number: 21, html_url: "https://github.com/acme/app/pull/21" }])
+          jsonRes([
+            {
+              number: 21,
+              html_url: "https://github.com/acme/app/pull/21",
+              labels: [{ name: "night-shift" }]
+            }
+          ])
         );
       }
       if (url.includes("/api/qualitygates/project_status")) {
@@ -317,7 +329,13 @@ describe("SonarQube Verifier", () => {
         const method = init?.method ?? "GET";
         if (url.includes("/pulls?")) {
           return Promise.resolve(
-            jsonRes([{ number: 33, html_url: "https://github.com/acme/app/pull/33" }])
+            jsonRes([
+              {
+                number: 33,
+                html_url: "https://github.com/acme/app/pull/33",
+                labels: [{ name: "night-shift" }]
+              }
+            ])
           );
         }
         if (url.includes("/api/qualitygates/project_status")) {
@@ -451,6 +469,101 @@ describe("SonarQube Verifier", () => {
     } finally {
       rmSync(runsDir, { recursive: true, force: true });
     }
+  });
+
+  it("records retryCount=1 before retry push, skips second retry on resume, and re-applies missing night-shift label", async () => {
+    const order: string[] = [];
+    let labelPosts = 0;
+
+    const verifier = createSonarVerifier({
+      targetRepo: "acme/app",
+      targetBaseBranch: "main",
+      sonarProjectKey: "acme_app",
+      sonarToken: "sqp_test",
+      githubToken: "ghp_test",
+      runCommand: (_cmd, args) => {
+        if (args.includes("push")) {
+          order.push("push");
+        }
+        return Promise.resolve({ exitCode: 0, stdout: "", stderr: "" });
+      },
+      fetchFn: (input, init) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url;
+        const method = init?.method ?? "GET";
+        if (url.includes("/pulls?") && method === "GET") {
+          return Promise.resolve(
+            jsonRes([
+              {
+                number: 55,
+                html_url: "https://github.com/acme/app/pull/55",
+                labels: []
+              }
+            ])
+          );
+        }
+        if (url.includes("/labels") && method === "POST") {
+          labelPosts += 1;
+          return Promise.resolve(jsonRes({}, 201));
+        }
+        if (url.includes("/api/qualitygates/project_status")) {
+          return Promise.resolve(
+            jsonRes({
+              projectStatus: {
+                status: "ERROR",
+                conditions: [
+                  { metricKey: "bugs", status: "ERROR", actualValue: "1", errorThreshold: "0" }
+                ]
+              }
+            })
+          );
+        }
+        return Promise.resolve(jsonRes({}));
+      }
+    });
+
+    // First attempt: records retryCount BEFORE retry push, and re-adds missing night-shift label.
+    await verifier.verify({
+      issue: makeIssue(),
+      fix: makeFix(),
+      retryCount: 0,
+      onRetryStart: () => {
+        order.push("record_retry");
+      },
+      fixer: {
+        role: "fixer",
+        applyFix: () => {
+          order.push("retry_fix");
+          return Promise.resolve(makeFix());
+        }
+      }
+    });
+    expect(labelPosts).toBe(1);
+    expect(order.indexOf("record_retry")).toBeGreaterThan(-1);
+    expect(order.indexOf("record_retry")).toBeLessThan(order.lastIndexOf("push"));
+
+    // Resumed attempt with retryCount=1: MUST NOT call fixer.applyFix a second time.
+    let secondFixerCalls = 0;
+    const resumed = await verifier.verify({
+      issue: makeIssue(),
+      fix: makeFix(),
+      retryCount: 1,
+      fixer: {
+        role: "fixer",
+        applyFix: () => {
+          secondFixerCalls += 1;
+          return Promise.resolve(makeFix());
+        }
+      }
+    });
+    expect(secondFixerCalls).toBe(0);
+    expect(resumed.retried).toBe(true);
+    expect(resumed.status).toBe("failed");
+    expect(labelPosts).toBe(2);
   });
 });
 
