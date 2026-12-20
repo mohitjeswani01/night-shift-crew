@@ -51,6 +51,9 @@ describe("single-instance runner lock", () => {
       refreshRunnerLock(acquired.lockFilePath, "run-1", 12345, () => new Date(nowMs))
     ).toBe(true);
     expect(
+      refreshRunnerLock(acquired.lockFilePath, "run-1")
+    ).toBe(false);
+    expect(
       refreshRunnerLock(acquired.lockFilePath, "other-run", 12345)
     ).toBe(false);
 

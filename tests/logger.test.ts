@@ -120,5 +120,32 @@ describe("JsonlStepLogger", () => {
       }
     });
   });
+
+  it("collects and redacts secret-shaped environment variable values", () => {
+    const runsDir = makeTempRunsDir();
+    const envSecret = "env-secret-token-value-112233";
+    const previous = process.env.CREW_TEST_API_TOKEN;
+    process.env.CREW_TEST_API_TOKEN = envSecret;
+    try {
+      const logger = new JsonlStepLogger({
+        runsDir,
+        fileName: "env-redacted.jsonl"
+      });
+      logger.logEvent({
+        event: "error",
+        runId: "run-env",
+        data: { message: `leaked ${envSecret}` }
+      });
+      const raw = readFileSync(logger.logFilePath, "utf8");
+      expect(raw).not.toContain(envSecret);
+      expect(raw).toContain("leaked [REDACTED]");
+    } finally {
+      if (previous === undefined) {
+        delete process.env.CREW_TEST_API_TOKEN;
+      } else {
+        process.env.CREW_TEST_API_TOKEN = previous;
+      }
+    }
+  });
 });
 
