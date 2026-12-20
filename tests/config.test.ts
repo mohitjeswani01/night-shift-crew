@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  CREW_OWN_REPO,
   ConfigValidationError,
   loadConfig,
   validateLiveConfig
@@ -26,6 +27,12 @@ describe("loadConfig", () => {
       jobTimeoutMin: 10,
       cooldownSec: 15,
       runDurationHours: 6,
+      idlePollSec: 600,
+      heartbeatIntervalSec: 300,
+      maxOpenNightshiftPrs: 10,
+      maxConsecutiveFailures: 4,
+      maxTirionCallsPerRun: 25,
+      minFreeDiskMb: 500,
       tirionCommand: "tirion",
       tirionProvider: "github-copilot",
       tirionModel: "gpt-4o-mini",
@@ -81,6 +88,12 @@ describe("loadConfig", () => {
       jobTimeoutMin: 15,
       cooldownSec: 0,
       runDurationHours: 4.5,
+      idlePollSec: 600,
+      heartbeatIntervalSec: 300,
+      maxOpenNightshiftPrs: 10,
+      maxConsecutiveFailures: 4,
+      maxTirionCallsPerRun: 25,
+      minFreeDiskMb: 500,
       discordWebhookUrl: "https://discord.com/api/webhooks/123/abc",
       tirionCommand: "/usr/local/bin/tirion",
       tirionProvider: "anthropic",
@@ -150,5 +163,17 @@ describe("loadConfig", () => {
     expect(() => {
       validateLiveConfig(withSonar);
     }).toThrow("GITHUB_TOKEN");
+
+    const selfTarget = loadConfig(
+      {
+        TARGET_REPO: CREW_OWN_REPO,
+        SONAR_TOKEN: "tok",
+        GITHUB_TOKEN: "gh"
+      },
+      "/tmp/demo"
+    );
+    expect(() => {
+      validateLiveConfig(selfTarget);
+    }).toThrow("must not equal this crew's own repository");
   });
 });

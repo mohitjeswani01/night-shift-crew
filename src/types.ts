@@ -41,14 +41,37 @@ export type StepLogStatus = "started" | "completed" | "skipped" | "failed";
 
 export interface RunLogEntry {
   readonly timestamp: string;
+  readonly event?: string;
   readonly jobId: string;
   readonly issueKey: string;
   readonly step: JobStep;
   readonly status: StepLogStatus;
+  readonly durationMs?: number;
   readonly runId?: string;
   readonly checkpointId?: string;
   readonly detail?: string;
   readonly metadata?: Readonly<Record<string, unknown>>;
+}
+
+export type CrewLogEventType =
+  | "run.started"
+  | "run.resumed"
+  | "run.interrupted"
+  | "run.halted"
+  | "run.finished"
+  | "run.lock.stale_taken_over"
+  | "run.heartbeat"
+  | "verifier.push_refused"
+  | "scout.completed"
+  | "planner.completed"
+  | "job.completed"
+  | "error";
+
+export interface CrewLogEvent {
+  readonly timestamp: string;
+  readonly event: CrewLogEventType;
+  readonly runId: string;
+  readonly [key: string]: unknown;
 }
 
 export interface CrewConfig {
@@ -69,6 +92,12 @@ export interface CrewConfig {
   readonly jobTimeoutMin: number;
   readonly cooldownSec: number;
   readonly runDurationHours: number;
+  readonly idlePollSec: number;
+  readonly heartbeatIntervalSec: number;
+  readonly maxOpenNightshiftPrs: number;
+  readonly maxConsecutiveFailures: number;
+  readonly maxTirionCallsPerRun: number;
+  readonly minFreeDiskMb: number;
   readonly discordWebhookUrl?: string;
   readonly tirionCommand: string;
   readonly tirionProvider: string;

@@ -1,4 +1,5 @@
 export {
+  CREW_OWN_REPO,
   ConfigValidationError,
   loadConfig,
   validateLiveConfig
@@ -40,9 +41,20 @@ export {
 } from "./job-store.js";
 export {
   JsonlStepLogger,
+  type EventLogInput,
   type JsonlLoggerOptions,
   type StepLogInput
 } from "./logger.js";
+export {
+  LockHeldError,
+  acquireRunnerLock,
+  defaultIsPidAlive,
+  refreshRunnerLock,
+  releaseRunnerLock,
+  type AcquireLockOptions,
+  type AcquiredLock,
+  type RunnerLockRecord
+} from "./lock.js";
 export {
   createOmegaPlanner,
   evaluateHardGuardrails,
@@ -52,6 +64,31 @@ export {
   type LlmPlanVerdict,
   type OmegaPlannerOptions
 } from "./planner.js";
+export {
+  ensureNightShiftLabel,
+  formatPreflightReport,
+  parseGitHubRepoSlug,
+  runPreflight,
+  type PreflightCheckResult,
+  type PreflightOptions,
+  type PreflightReport
+} from "./preflight.js";
+export {
+  applyRunnerOverrides,
+  classifyFatalError,
+  classifyFatalReason,
+  fetchOpenNightshiftPrs,
+  parseRunnerArgs,
+  resolvePlannerModelSpec,
+  runNightCrew,
+  runNightCrewCli,
+  type HeartbeatState,
+  type OpenNightshiftPrsSummary,
+  type RunnerCliArgs,
+  type RunnerDependencies,
+  type RunnerJobCounts,
+  type RunnerOutcomeSummary
+} from "./runner.js";
 export {
   createSonarScout,
   type ScoutLedger,
@@ -69,6 +106,8 @@ export {
 export {
   JOB_STEPS,
   type CrewConfig,
+  type CrewLogEvent,
+  type CrewLogEventType,
   type DerivedJobState,
   type JobMetadata,
   type JobStatus,
@@ -77,6 +116,8 @@ export {
   type StepLogStatus
 } from "./types.js";
 export {
+  PushGuardError,
+  assertNightshiftPushBranch,
   createSonarVerifier,
   type GitHubPrRef,
   type SonarVerifierOptions
@@ -88,8 +129,11 @@ export {
   type CrewRunnerOptions,
   type CrewStepHandlers,
   type CrewWorkflowRunner,
+  type IncompleteJobRun,
   type JobExecutionResult,
-  type StepHandler
+  type RunOrResumeJobInput,
+  type StepHandler,
+  type WorkflowStepContext
 } from "./workflow.js";
 export {
   branchNameForIssue,

@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 function readArgValue(args, flag, shortFlag) {
@@ -62,11 +62,14 @@ if (mode === "hang") {
   process.exit(1);
 } else {
   if (mode === "clean") {
-    writeFileSync(
-      join(workDir, "src", "target.ts"),
-      "export function answer(): number {\n  return 2;\n}\n",
-      "utf8"
-    );
+    const srcTarget = join(workDir, "src", "target.ts");
+    const smokeTarget = join(workDir, "sample.ts");
+    const cleanCode = "export function answer(): number {\n  return 2;\n}\n";
+    if (existsSync(join(workDir, "src"))) {
+      writeFileSync(srcTarget, cleanCode, "utf8");
+    } else {
+      writeFileSync(smokeTarget, cleanCode, "utf8");
+    }
   } else if (mode === "oversized_files") {
     writeFileSync(
       join(workDir, "src", "target.ts"),

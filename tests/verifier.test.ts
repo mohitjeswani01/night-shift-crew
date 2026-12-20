@@ -1,7 +1,15 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { FixerAgent, FixerIssueInput, FixerResult } from "../src/agents/fixer.js";
 import type { CommandRunner } from "../src/exec.js";
-import { createSonarVerifier } from "../src/verifier.js";
+import { JsonlStepLogger } from "../src/logger.js";
+import {
+  PushGuardError,
+  assertNightshiftPushBranch,
+  createSonarVerifier
+} from "../src/verifier.js";
 
 function makeIssue(): FixerIssueInput {
   return {
@@ -395,6 +403,54 @@ describe("SonarQube Verifier", () => {
     });
     expect(warnRes.status).toBe("failed");
     expect(warnRes.gateStatus).toBe("WARN");
+  });
+
+  it("refuses to push, force-push, or delete non-nightshift branches and logs the refusal", async () => {
+    expect(() => {
+      assertNightshiftPushBranch("nightshift/fix-SQ-1", "main");
+    }).not.toThrow();
+
+    for (const bad of ["main", "master", "feature/other", "nightshift/", "nightshift/a:main", "-bad", "nightshift/a\n"]) {
+      expect(() => {
+        assertNightshiftPushBranch(bad, "main");
+      }).toThrow(PushGuardError);
+    }
+
+    const runsDir = mkdtempSync(join(tmpdir(), "night-crew-guard-"));
+    try {
+      const logger = new JsonlStepLogger({ runsDir, fileName: "guard.jsonl" });
+      let gitCalled = false;
+      const verifier = createSonarVerifier({
+        targetRepo: "acme/app",
+        targetBaseBranch: "main",
+        sonarProjectKey: "acme_app",
+        sonarToken: "sqp_test",
+        githubToken: "ghp_test",
+        logger,
+        runCommand: () => {
+          gitCalled = true;
+          return Promise.resolve({ exitCode: 0, stdout: "", stderr: "" });
+        },
+        fetchFn: () => {
+          throw new Error("must not call GitHub API when push guard refuses");
+        }
+      });
+
+      await expect(
+        verifier.verify({
+          issue: makeIssue(),
+          fix: { ...makeFix(), branchName: "main" },
+          fixer: { role: "fixer", applyFix: () => Promise.resolve(makeFix()) }
+        })
+      ).rejects.toThrow(PushGuardError);
+
+      expect(gitCalled).toBe(false);
+      const logContent = readFileSync(logger.logFilePath, "utf8");
+      expect(logContent).toContain("verifier.push_refused");
+      expect(logContent).toContain("main");
+    } finally {
+      rmSync(runsDir, { recursive: true, force: true });
+    }
   });
 });
 
