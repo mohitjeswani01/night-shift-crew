@@ -220,6 +220,19 @@ describe("night crew unattended runner", () => {
           });
         }
       },
+      readDiffFn: () => Promise.resolve("+const x = 1;\n"),
+      reviewer: {
+        role: "reviewer",
+        review: () =>
+          Promise.resolve({
+            verdict: "approve",
+            scopeOk: true,
+            behaviorRisk: "low",
+            reasons: ["ok"],
+            source: "llm",
+            reviewedAt: new Date().toISOString()
+          })
+      },
       verifier: {
         role: "verifier",
         verify: (inp) => {
@@ -687,6 +700,19 @@ describe("night crew unattended runner", () => {
             changedFiles: [inp.filePath],
             diffLines: 2,
             summary: "ok"
+          })
+      },
+      readDiffFn: () => Promise.resolve("+const x = 1;\n"),
+      reviewer: {
+        role: "reviewer",
+        review: () =>
+          Promise.resolve({
+            verdict: "approve",
+            scopeOk: true,
+            behaviorRisk: "low",
+            reasons: ["ok"],
+            source: "llm",
+            reviewedAt: new Date().toISOString()
           })
       },
       verifier: {

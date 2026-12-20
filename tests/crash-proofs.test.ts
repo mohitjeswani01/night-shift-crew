@@ -190,6 +190,19 @@ describe("crash-safety proofs across all death points", () => {
       }
     });
 
+    const approveReviewer = {
+      role: "reviewer" as const,
+      review: () =>
+        Promise.resolve({
+          verdict: "approve" as const,
+          scopeOk: true,
+          behaviorRisk: "low" as const,
+          reasons: ["ok"],
+          source: "llm" as const,
+          reviewedAt: new Date().toISOString()
+        })
+    };
+
     // Run 1 crashes mid-Fixer
     await runNightCrew({
       config,
@@ -200,6 +213,7 @@ describe("crash-safety proofs across all death points", () => {
       scout,
       planner,
       fixer: crashingFixer,
+      reviewer: approveReviewer,
       verifier
     });
 
@@ -216,6 +230,7 @@ describe("crash-safety proofs across all death points", () => {
       scout,
       planner,
       fixer: crashingFixer,
+      reviewer: approveReviewer,
       verifier
     });
 
@@ -294,6 +309,19 @@ describe("crash-safety proofs across all death points", () => {
       }
     };
 
+    const approveReviewer = {
+      role: "reviewer" as const,
+      review: () =>
+        Promise.resolve({
+          verdict: "approve" as const,
+          scopeOk: true,
+          behaviorRisk: "low" as const,
+          reasons: ["ok"],
+          source: "llm" as const,
+          reviewedAt: new Date().toISOString()
+        })
+    };
+
     await runNightCrew({
       config,
       runId: "crash-b-1",
@@ -303,6 +331,7 @@ describe("crash-safety proofs across all death points", () => {
       scout,
       planner,
       fixer: countedFixer,
+      reviewer: approveReviewer,
       verifier: verifierCrashAtStart
     });
     expect(fixerCalls).toBe(1);
@@ -316,6 +345,7 @@ describe("crash-safety proofs across all death points", () => {
       scout,
       planner,
       fixer: countedFixer,
+      reviewer: approveReviewer,
       verifier: verifierCrashAtStart
     });
 
@@ -397,6 +427,19 @@ describe("crash-safety proofs across all death points", () => {
       fetchFn
     });
 
+    const approveReviewer = {
+      role: "reviewer" as const,
+      review: () =>
+        Promise.resolve({
+          verdict: "approve" as const,
+          scopeOk: true,
+          behaviorRisk: "low" as const,
+          reasons: ["ok"],
+          source: "llm" as const,
+          reviewedAt: new Date().toISOString()
+        })
+    };
+
     // Crash (c): branch was pushed to origin.git, then killed before PR existed
     await runNightCrew({
       config,
@@ -407,6 +450,7 @@ describe("crash-safety proofs across all death points", () => {
       scout,
       planner,
       fixer,
+      reviewer: approveReviewer,
       verifier
     });
     expect(postPullCalls).toBe(0);
@@ -422,6 +466,7 @@ describe("crash-safety proofs across all death points", () => {
       scout,
       planner,
       fixer,
+      reviewer: approveReviewer,
       verifier
     });
     expect(postPullCalls).toBe(1);
@@ -438,6 +483,7 @@ describe("crash-safety proofs across all death points", () => {
       scout,
       planner,
       fixer,
+      reviewer: approveReviewer,
       verifier
     });
 

@@ -234,9 +234,9 @@ export function renderMarkdownReport(
     "",
     "## At a glance",
     "",
-    "| PRs Opened | Gates Passed | Gates Failed | Skipped | Retries | Tirion Calls | Span | Resumes |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- |",
-    `| ${String(facts.counts.prsOpened)} | ${String(facts.counts.gatesPassed)} | ${String(facts.counts.gatesFailed)} | ${String(facts.counts.skipped)} | ${String(facts.counts.retries)} | ${String(facts.counts.tirionCalls)} | ${formatDuration(facts.totalSpanMs)} | ${String(facts.counts.resumes)} |`,
+    "| PRs Opened | Gates Passed | Gates Failed | Skipped | Rejected by Review | Retries | Tirion Calls | Span | Resumes |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    `| ${String(facts.counts.prsOpened)} | ${String(facts.counts.gatesPassed)} | ${String(facts.counts.gatesFailed)} | ${String(facts.counts.skipped)} | ${String(facts.counts.rejectedByReview)} | ${String(facts.counts.retries)} | ${String(facts.counts.tirionCalls)} | ${formatDuration(facts.totalSpanMs)} | ${String(facts.counts.resumes)} |`,
     "",
     "## Needs you",
     ""
@@ -268,8 +268,12 @@ export function renderMarkdownReport(
       const prText = job.prUrl ? `[PR #${String(job.prNumber ?? "?")}](${job.prUrl})` : "no PR";
       const fileText = job.filePath ?? "unknown file";
       const ruleText = job.rule ?? "unknown rule";
+      const reviewNote =
+        job.outcome === "rejected_by_review" && job.reviewReasons?.length
+          ? ` | rejected_by_review: ${job.reviewReasons.join("; ")}`
+          : "";
       lines.push(
-        `- **${formatJobTitle(job)}** — \`${ruleText}\` in \`${fileText}\` | ${prText} | gate: **${job.gateStatus}** | ${formatDuration(job.durationMs)}${job.retried ? " | retried" : ""}`
+        `- **${formatJobTitle(job)}** — \`${ruleText}\` in \`${fileText}\` | ${prText} | gate: **${job.gateStatus}** | ${formatDuration(job.durationMs)}${job.retried ? " | retried" : ""}${reviewNote}`
       );
     }
   }
@@ -339,7 +343,11 @@ export function renderHtmlReport(
               ? `<a href="${escapeHtml(href)}">PR #${escapeHtml(String(job.prNumber ?? "?"))}</a>`
               : `<span class="muted">No PR</span>`;
             const badgeBg = gateBadgeColor(job.gateStatus);
-            return `<article class="card"><div class="card-top"><strong>${escapeHtml(formatJobTitle(job))}</strong><span class="badge" style="background:${badgeBg}">Gate: ${escapeHtml(job.gateStatus)}</span></div><p class="meta"><code>${escapeHtml(job.rule ?? "unknown rule")}</code> · <code>${escapeHtml(job.filePath ?? "unknown file")}</code></p><p class="meta">${prHtml} · ${escapeHtml(formatDuration(job.durationMs))}${job.retried ? " · retried" : ""}</p></article>`;
+            const reviewHtml =
+              job.outcome === "rejected_by_review" && job.reviewReasons?.length
+                ? `<p class="meta">Rejected by review: ${escapeHtml(job.reviewReasons.join("; "))}</p>`
+                : "";
+            return `<article class="card"><div class="card-top"><strong>${escapeHtml(formatJobTitle(job))}</strong><span class="badge" style="background:${badgeBg}">Gate: ${escapeHtml(job.gateStatus)}</span></div><p class="meta"><code>${escapeHtml(job.rule ?? "unknown rule")}</code> · <code>${escapeHtml(job.filePath ?? "unknown file")}</code></p><p class="meta">${prHtml} · ${escapeHtml(formatDuration(job.durationMs))}${job.retried ? " · retried" : ""}</p>${reviewHtml}</article>`;
           })
           .join("")}</div>`;
 
@@ -394,6 +402,7 @@ code{font-family:ui-monospace,monospace;font-size:.85em;word-break:break-word}
 <div class="stat"><strong>${String(facts.counts.gatesPassed)}</strong><span>Gates passed</span></div>
 <div class="stat"><strong>${String(facts.counts.gatesFailed)}</strong><span>Gates failed</span></div>
 <div class="stat"><strong>${String(facts.counts.skipped)}</strong><span>Skipped</span></div>
+<div class="stat"><strong>${String(facts.counts.rejectedByReview)}</strong><span>Rejected by review</span></div>
 <div class="stat"><strong>${String(facts.counts.retries)}</strong><span>Retries</span></div>
 <div class="stat"><strong>${String(facts.counts.tirionCalls)}</strong><span>Tirion calls</span></div>
 <div class="stat"><strong>${escapeHtml(formatDuration(facts.totalSpanMs))}</strong><span>Span</span></div>
@@ -421,7 +430,7 @@ export function buildDiscordWebhookMessage(
     `**Tech Debt Night Crew — ${facts.runId}**`,
     narrative.headline,
     narrative.oneLiner,
-    `Span: ${formatDuration(facts.totalSpanMs)} | Tirion calls: ${String(facts.counts.tirionCalls)} | Resumes: ${String(facts.counts.resumes)}`
+    `Span: ${formatDuration(facts.totalSpanMs)} | Tirion calls: ${String(facts.counts.tirionCalls)} | Rejected by review: ${String(facts.counts.rejectedByReview)} | Resumes: ${String(facts.counts.resumes)}`
   ];
   const links = facts.jobs
     .filter((j) => j.prUrl)

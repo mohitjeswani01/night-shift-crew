@@ -5,6 +5,7 @@ import type { JsonObject } from "@future-agi/omega-core";
 import { createProviderFromModel } from "@future-agi/omega-core";
 import type { FixerAgent, FixerIssueInput, FixerResult } from "./agents/fixer.js";
 import type { PlannerAgent, PlannedCandidate } from "./agents/planner.js";
+import type { ReviewDecision, ReviewerAgent } from "./agents/reviewer.js";
 import type { ScoutAgent, SonarIssueCandidate } from "./agents/scout.js";
 import type { VerificationResult, VerifierAgent } from "./agents/verifier.js";
 import { loadConfig, validateLiveConfig } from "./config.js";
@@ -31,8 +32,14 @@ import {
   type PreflightReport
 } from "./preflight.js";
 import { generateMorningReport } from "./reporter.js";
+import {
+  ReviewUnavailableError,
+  createOmegaReviewer,
+  readWorktreeDiff
+} from "./reviewer.js";
 import { loadRunFacts } from "./run-facts.js";
 import { createSonarScout } from "./scout.js";
+import { clearStopFile, hasStopFile } from "./stop.js";
 import type { CrewConfig } from "./types.js";
 import { createSonarVerifier } from "./verifier.js";
 import {
@@ -41,7 +48,7 @@ import {
   type CrewWorkflowRunner,
   type IncompleteJobRun
 } from "./workflow.js";
-import { branchNameForIssue } from "./worktree.js";
+import { branchNameForIssue, resetWorktree } from "./worktree.js";
 
 const GITHUB_API_BASE = "https://api.github.com";
 
@@ -64,6 +71,7 @@ export interface RunnerJobCounts {
   completed: number;
   failed: number;
   rejected: number;
+  rejectedByReview: number;
   halted: number;
 }
 
@@ -120,6 +128,9 @@ export interface RunnerDependencies {
   readonly scout?: ScoutAgent;
   readonly planner?: PlannerAgent;
   readonly plannerModelSpec?: string;
+  readonly reviewer?: ReviewerAgent;
+  readonly reviewerModelSpec?: string;
+  readonly readDiffFn?: (worktreePath: string) => Promise<string>;
   readonly fixer?: FixerAgent;
   readonly verifier?: VerifierAgent;
   readonly fetchOpenPrsFn?: () => Promise<OpenNightshiftPrsSummary>;
@@ -321,10 +332,12 @@ function createEventForwarderLogger(
 function toFixerIssueInput(
   jobId: string,
   issue: SonarIssueCandidate,
-  ruleDescription?: string
+  ruleDescription?: string,
+  runId?: string
 ): FixerIssueInput {
   return {
     jobId,
+    ...(runId !== undefined ? { runId } : {}),
     issueKey: issue.issueKey,
     rule: issue.rule,
     message: issue.message,
@@ -388,10 +401,16 @@ async function resolveCrewGitSha(runCommand: CommandRunner): Promise<string> {
 function buildRunnerStepHandlers(params: {
   fixer: FixerAgent;
   verifier: VerifierAgent;
+  getReviewer: () => ReviewerAgent;
+  readDiff: (worktreePath: string) => Promise<string>;
+  discardFix: (worktreePath: string) => Promise<void>;
   logger: JsonlStepLogger;
   runId: string;
   getRetryCount?: (jobId: string) => number;
   recordRetryStart?: (jobId: string) => void;
+  getReviewDecision?: (jobId: string) => ReviewDecision | undefined;
+  recordReviewDecision?: (jobId: string, decision: ReviewDecision) => void;
+  markRejectedByReview?: (issueKey: string) => void;
   ensurePrLabel?: (prNumber: number) => Promise<void>;
 }): CrewStepHandlers {
   return {
@@ -430,7 +449,7 @@ function buildRunnerStepHandlers(params: {
           ? ctx.initialInput.ruleDescription
           : undefined;
       const fix = await params.fixer.applyFix(
-        toFixerIssueInput(jobId, issue, ruleDescription)
+        toFixerIssueInput(jobId, issue, ruleDescription, params.runId)
       );
       const fatal = classifyFatalReason(fix.reason);
       if (fatal !== undefined) {
@@ -465,12 +484,75 @@ function buildRunnerStepHandlers(params: {
         ctx?.completedStepOutputs.discovered?.issue ?? ctx?.initialInput.issue;
       const issue = asSonarIssueCandidate(rawIssue);
       const jobId = typeof input.jobId === "string" ? input.jobId : "";
+      const issueKey =
+        typeof input.issueKey === "string" ? input.issueKey : issue.issueKey;
+      const branchName =
+        typeof input.branchName === "string" ? input.branchName : fix.branchName;
       const ruleDescription =
         typeof ctx?.initialInput.ruleDescription === "string"
           ? ctx.initialInput.ruleDescription
           : undefined;
+      const fixerInput = toFixerIssueInput(
+        jobId,
+        issue,
+        ruleDescription,
+        params.runId
+      );
+
+      let decision = params.getReviewDecision?.(jobId);
+      if (decision === undefined) {
+        try {
+          const diffText = await params.readDiff(fix.worktreePath);
+          decision = await params.getReviewer().review({
+            issue: fixerInput,
+            fix,
+            diffText
+          });
+        } catch (error) {
+          const msg = error instanceof Error ? error.message : String(error);
+          params.logger.logEvent({
+            event: "review.unavailable",
+            runId: params.runId,
+            data: { jobId, issueKey, reason: msg }
+          });
+          if (error instanceof ReviewUnavailableError) {
+            throw error;
+          }
+          throw new ReviewUnavailableError(`review_unavailable: ${msg}`);
+        }
+        params.recordReviewDecision?.(jobId, decision);
+      }
+
+      if (decision.verdict === "reject") {
+        await params.discardFix(fix.worktreePath);
+        params.markRejectedByReview?.(issueKey);
+        params.logger.logEvent({
+          event: "review.rejected",
+          runId: params.runId,
+          data: {
+            jobId,
+            issueKey,
+            source: decision.source,
+            reasons: [...decision.reasons]
+          }
+        });
+        return {
+          step: "verified",
+          verification: {
+            status: "failed",
+            issueKey,
+            branchName,
+            gateStatus: "NONE",
+            conditions: [],
+            retried: false,
+            reason: "rejected_by_review",
+            reviewReasons: [...decision.reasons]
+          } as unknown as JsonObject
+        };
+      }
+
       const verification = await params.verifier.verify({
-        issue: toFixerIssueInput(jobId, issue, ruleDescription),
+        issue: fixerInput,
         fix,
         fixer: params.fixer,
         retryCount: params.getRetryCount?.(jobId) ?? 0,
@@ -508,12 +590,24 @@ function buildRunnerStepHandlers(params: {
       const verification = asVerificationResult(
         ctx?.completedStepOutputs.verified?.verification
       );
-      let outcome: "completed" | "rejected" | "failed" = "failed";
+      let outcome: "completed" | "rejected" | "rejected_by_review" | "failed" =
+        "failed";
       if (verification?.status === "passed") {
         outcome = "completed";
+      } else if (verification?.reason === "rejected_by_review") {
+        outcome = "rejected_by_review";
       } else if (fix?.status === "rejected") {
         outcome = "rejected";
       }
+
+      const verifiedObj = ctx?.completedStepOutputs.verified?.verification;
+      const reviewReasons =
+        typeof verifiedObj === "object" &&
+        verifiedObj !== null &&
+        "reviewReasons" in verifiedObj &&
+        Array.isArray(verifiedObj.reviewReasons)
+          ? verifiedObj.reviewReasons
+          : undefined;
 
       const summaryData: JsonObject = {
         jobId: typeof input.jobId === "string" ? input.jobId : "",
@@ -521,6 +615,7 @@ function buildRunnerStepHandlers(params: {
         outcome,
         gateStatus: verification?.gateStatus ?? "NONE",
         retried: verification?.retried ?? false,
+        ...(reviewReasons !== undefined ? { reviewReasons } : {}),
         ...(verification?.prNumber !== undefined
           ? { prNumber: verification.prNumber }
           : {}),
@@ -558,24 +653,40 @@ class InterruptibleWaiter {
     this.activeCancel = null;
   }
 
-  async wait(ms: number, customSleep?: SleepFn): Promise<void> {
-    if (this.cancelled || ms <= 0) {
+  private isCancelled(): boolean {
+    return this.cancelled;
+  }
+
+  async wait(
+    ms: number,
+    customSleep?: SleepFn,
+    shouldStop?: () => boolean
+  ): Promise<void> {
+    if (this.isCancelled() || ms <= 0 || shouldStop?.()) {
       return;
     }
     if (customSleep !== undefined) {
       await customSleep(ms);
       return;
     }
-    await new Promise<void>((resolveWait) => {
-      const timer = setTimeout(() => {
-        this.activeCancel = null;
-        resolveWait();
-      }, ms);
-      this.activeCancel = () => {
-        clearTimeout(timer);
-        resolveWait();
-      };
-    });
+    let remaining = ms;
+    while (remaining > 0) {
+      if (this.isCancelled() || shouldStop?.()) {
+        break;
+      }
+      const slice = Math.min(remaining, 250);
+      await new Promise<void>((resolveWait) => {
+        const timer = setTimeout(() => {
+          this.activeCancel = null;
+          resolveWait();
+        }, slice);
+        this.activeCancel = () => {
+          clearTimeout(timer);
+          resolveWait();
+        };
+      });
+      remaining -= slice;
+    }
   }
 }
 
@@ -593,6 +704,7 @@ interface ActiveRunState {
   consecutiveFailures: number;
   haltedReason: string | undefined;
   interruptSignal: NodeJS.Signals | undefined;
+  stopRequested: boolean;
   lockHandle: AcquiredLock | undefined;
 }
 
@@ -650,7 +762,10 @@ function createJobOutcomeUpdater(state: ActiveRunState) {
         return;
       }
 
-      if (outcome === "rejected") {
+      if (outcome === "rejected_by_review") {
+        state.counts.rejectedByReview += 1;
+        state.counts.rejected += 1;
+      } else if (outcome === "rejected") {
         state.counts.rejected += 1;
       } else {
         state.counts.failed += 1;
@@ -734,6 +849,7 @@ function createRunnerAgents(
 ): {
   scout: ScoutAgent;
   getPlanner: () => PlannerAgent;
+  getReviewer: () => ReviewerAgent;
   countedFixer: FixerAgent;
   verifier: VerifierAgent;
   getOpenPrs: () => Promise<OpenNightshiftPrsSummary>;
@@ -827,9 +943,26 @@ function createRunnerAgents(
     return plannerInstance;
   };
 
+  let reviewerInstance = deps.reviewer;
+  const getReviewer = (): ReviewerAgent => {
+    if (reviewerInstance === undefined) {
+      const modelSpec = resolvePlannerModelSpec(
+        process.env,
+        deps.reviewerModelSpec ?? deps.plannerModelSpec
+      );
+      reviewerInstance = createOmegaReviewer({
+        provider: createProviderFromModel(modelSpec),
+        modelId: modelSpec,
+        clock: () => new Date(clock())
+      });
+    }
+    return reviewerInstance;
+  };
+
   return {
     scout,
     getPlanner,
+    getReviewer,
     countedFixer,
     verifier,
     getOpenPrs,
@@ -843,6 +976,10 @@ function shouldStopScheduling(
 ): string | undefined {
   if (state.interruptSignal !== undefined) {
     return `interrupted (${state.interruptSignal})`;
+  }
+  if (state.stopRequested || hasStopFile(state.config.stateDir)) {
+    state.stopRequested = true;
+    return "stop_requested";
   }
   if (state.haltedReason !== undefined) {
     return state.haltedReason;
@@ -909,6 +1046,13 @@ export async function runNightCrew(
       }
     });
   }
+  if (clearStopFile(config.stateDir)) {
+    logger.logEvent({
+      event: "run.stop_file_cleared",
+      runId,
+      data: { notice: "Removed stale STOP file on startup" }
+    });
+  }
 
   const state: ActiveRunState = {
     runId,
@@ -916,7 +1060,7 @@ export async function runNightCrew(
     config,
     logger,
     clock,
-    counts: { completed: 0, failed: 0, rejected: 0, halted: 0 },
+    counts: { completed: 0, failed: 0, rejected: 0, rejectedByReview: 0, halted: 0 },
     heartbeatState: "working",
     tirionCalls: 0,
     jobsAttempted: 0,
@@ -924,6 +1068,7 @@ export async function runNightCrew(
     consecutiveFailures: 0,
     haltedReason: undefined,
     interruptSignal: undefined,
+    stopRequested: false,
     lockHandle
   };
 
@@ -1001,12 +1146,28 @@ export async function runNightCrew(
       handlers: buildRunnerStepHandlers({
         fixer: agents.countedFixer,
         verifier: agents.verifier,
+        getReviewer: agents.getReviewer,
+        readDiff:
+          deps.readDiffFn ??
+          ((worktreePath) => readWorktreeDiff(worktreePath, runCommand)),
+        discardFix: (worktreePath) =>
+          resetWorktree(worktreePath, config.targetBaseBranch, runCommand),
         logger,
         runId,
         getRetryCount: (jobId) =>
           runnerRef.current?.jobStore.get(jobId)?.retryCount ?? 0,
         recordRetryStart: (jobId) => {
           runnerRef.current?.jobStore.updatePointers(jobId, { retryCount: 1 });
+        },
+        getReviewDecision: (jobId) =>
+          runnerRef.current?.jobStore.get(jobId)?.reviewDecision,
+        recordReviewDecision: (jobId, decision) => {
+          runnerRef.current?.jobStore.updatePointers(jobId, {
+            reviewDecision: decision
+          });
+        },
+        markRejectedByReview: (issueKey) => {
+          agents.seenUnfixableKeys.add(issueKey);
         },
         ...(ensurePrLabel !== undefined ? { ensurePrLabel } : {})
       })
@@ -1105,7 +1266,9 @@ export async function runNightCrew(
         }
         state.heartbeatState = "idle";
         const idleWaitMs = Math.min(config.idlePollSec * 1_000, remainingMs);
-        await waiter.wait(idleWaitMs, deps.sleep);
+        await waiter.wait(idleWaitMs, deps.sleep, () =>
+          hasStopFile(config.stateDir)
+        );
         continue;
       }
 
@@ -1132,7 +1295,8 @@ export async function runNightCrew(
         const remainingMs = Math.max(0, deadlineMs - clock());
         await waiter.wait(
           Math.min(config.cooldownSec * 1_000, remainingMs),
-          deps.sleep
+          deps.sleep,
+          () => hasStopFile(config.stateDir)
         );
       }
     }
@@ -1160,6 +1324,14 @@ export async function runNightCrew(
 
     if (deps.onRunComplete !== undefined) {
       await deps.onRunComplete(summary);
+    }
+
+    if (state.stopRequested) {
+      logger.logEvent({
+        event: "run.stop_requested",
+        runId,
+        data: { stopReason: "stop_requested" }
+      });
     }
 
     const terminalEvent =

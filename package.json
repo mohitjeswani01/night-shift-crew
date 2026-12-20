@@ -16,6 +16,9 @@
     "preflight": "node dist/preflight.js",
     "report": "node dist/reporter.js",
     "run:summary": "node dist/run-summary.js",
+    "status": "node dist/status.js",
+    "stop": "node dist/stop.js",
+    "plug-test": "node dist/plug-test.js",
     "start": "node dist/runner.js"
   },
   "dependencies": {

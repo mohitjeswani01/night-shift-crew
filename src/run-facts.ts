@@ -21,10 +21,16 @@ export interface JobFact {
   readonly prNumber?: number;
   readonly prUrl?: string;
   readonly gateStatus: string;
-  readonly outcome: "completed" | "rejected" | "failed" | "in_progress";
+  readonly outcome:
+    | "completed"
+    | "rejected"
+    | "rejected_by_review"
+    | "failed"
+    | "in_progress";
   readonly retried: boolean;
   readonly durationMs: number;
   readonly reason?: string;
+  readonly reviewReasons?: readonly string[];
   readonly startedAt?: string;
   readonly endedAt?: string;
 }
@@ -60,6 +66,7 @@ export interface RunFacts {
     readonly gatesPassed: number;
     readonly gatesFailed: number;
     readonly rejected: number;
+    readonly rejectedByReview: number;
     readonly failed: number;
     readonly skipped: number;
     readonly needsYou: number;
@@ -247,10 +254,16 @@ interface MutableJobFact {
   prNumber?: number;
   prUrl?: string;
   gateStatus: string;
-  outcome: "completed" | "rejected" | "failed" | "in_progress";
+  outcome:
+    | "completed"
+    | "rejected"
+    | "rejected_by_review"
+    | "failed"
+    | "in_progress";
   retried: boolean;
   durationMs: number;
   reason?: string;
+  reviewReasons?: readonly string[];
   startedAt?: string;
   endedAt?: string;
 }
@@ -450,8 +463,18 @@ function buildRunFactsFromRecords(
       }
       const job = getOrCreateJob(jobs, jobId, issueKey, ledger);
       const outcome = str(rec.outcome);
-      if (outcome === "completed" || outcome === "rejected" || outcome === "failed") {
+      if (
+        outcome === "completed" ||
+        outcome === "rejected" ||
+        outcome === "rejected_by_review" ||
+        outcome === "failed"
+      ) {
         job.outcome = outcome;
+      }
+      if (Array.isArray(rec.reviewReasons)) {
+        job.reviewReasons = rec.reviewReasons.filter(
+          (r): r is string => typeof r === "string"
+        );
       }
       job.gateStatus = str(rec.gateStatus) ?? job.gateStatus;
       job.retried = job.retried || rec.retried === true;
@@ -482,6 +505,16 @@ function buildRunFactsFromRecords(
           reason: `Gate ${job.gateStatus} — ready for human review`,
           prUrl: job.prUrl
         });
+      } else if (job.outcome === "rejected_by_review") {
+        const revReasons =
+          job.reviewReasons?.join("; ") ?? job.reason ?? "rejected_by_review";
+        skippedIssues.push({
+          issueKey: job.issueKey,
+          reason: `rejected_by_review: ${revReasons}`
+        });
+        whatWentWrong.push(
+          `${ts}: ${job.issueKey} rejected_by_review (${revReasons})`
+        );
       } else if (job.outcome === "failed" || job.outcome === "rejected") {
         needsYou.push({
           issueKey: job.issueKey,
@@ -496,6 +529,10 @@ function buildRunFactsFromRecords(
       if (job.retried) {
         whatWentWrong.push(`${ts}: ${job.issueKey} required a gate-failure retry`);
       }
+    } else if (event === "review.unavailable") {
+      const issueKey = str(rec.issueKey) ?? "unknown";
+      const reason = str(rec.reason) ?? "review_unavailable";
+      whatWentWrong.push(`${ts}: ${issueKey} deferred (${reason})`);
     } else if (event === "error") {
       const msg = str(rec.message) ?? "error";
       const issueKey = str(rec.issueKey);
@@ -511,6 +548,9 @@ function buildRunFactsFromRecords(
       j.gateStatus === "ERROR" ||
       j.gateStatus === "WARN" ||
       j.gateStatus === "TIMEOUT"
+  ).length;
+  const rejectedByReview = jobList.filter(
+    (j) => j.outcome === "rejected_by_review"
   ).length;
   const rejected = jobList.filter((j) => j.outcome === "rejected").length;
   const failed = jobList.filter((j) => j.outcome === "failed").length;
@@ -549,6 +589,7 @@ function buildRunFactsFromRecords(
       gatesPassed,
       gatesFailed,
       rejected,
+      rejectedByReview,
       failed,
       skipped: Math.max(skippedCount, skippedIssues.length),
       needsYou: needsYou.length,

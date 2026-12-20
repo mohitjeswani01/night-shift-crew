@@ -103,17 +103,28 @@ function formatFailingConditions(
 
 function buildPrBody(
   issue: FixerIssueInput,
-  fix: FixerResult
+  fix: FixerResult,
+  sonarProjectKey: string
 ): string {
+  const issueUrl = `https://sonarcloud.io/project/issues?id=${encodeURIComponent(sonarProjectKey)}&open=${encodeURIComponent(issue.issueKey)}`;
+  const location =
+    issue.line !== undefined
+      ? `${issue.filePath}:${String(issue.line)}`
+      : issue.filePath;
+  const runId = issue.runId ?? "unknown";
+
   return [
-    `Automated Tech Debt Night Crew fix for SonarQube issue \`${issue.issueKey}\` (\`${issue.rule}\`).`,
+    `## SonarQube Remediation: \`${issue.issueKey}\``,
     "",
-    `- **File**: \`${issue.filePath}\`${issue.line !== undefined ? ` (line ${String(issue.line)})` : ""}`,
-    `- **Changed files**: ${fix.changedFiles.map((f) => `\`${f}\``).join(", ")}`,
-    `- **Diff lines**: ${String(fix.diffLines)}`,
-    `- **Summary**: ${fix.summary}`,
+    `- **SonarQube issue**: [${issue.issueKey}](${issueUrl})`,
+    `- **Rule**: \`${issue.rule}\` — ${issue.message}`,
+    `- **Location**: \`${location}\``,
+    `- **What changed**: ${fix.summary}`,
+    `- **Diff stat**: ${String(fix.changedFiles.length)} file(s) changed (${fix.changedFiles.map((f) => `\`${f}\``).join(", ")}), ${String(fix.diffLines)} diff line(s)`,
+    `- **Run ID**: \`${runId}\``,
+    `- **Job ID**: \`${issue.jobId}\``,
     "",
-    "_Opened automatically; requires human review and merge._"
+    "Opened by Tech Debt Night Crew (built with Tirion, running on Omega). Never merged automatically. A human decides."
   ].join("\n");
 }
 
@@ -302,7 +313,7 @@ export function createSonarVerifier(
           title: `fix(sonar): ${issue.issueKey} (${issue.rule})`,
           head: fix.branchName,
           base: options.targetBaseBranch,
-          body: buildPrBody(issue, fix)
+          body: buildPrBody(issue, fix, options.sonarProjectKey)
         })
       }
     );

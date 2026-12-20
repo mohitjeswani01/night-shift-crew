@@ -15,6 +15,7 @@ export interface TirionLaunchRequirements {
 
 export interface FixerIssueInput {
   readonly jobId: string;
+  readonly runId?: string;
   readonly issueKey: string;
   readonly rule: string;
   readonly message: string;

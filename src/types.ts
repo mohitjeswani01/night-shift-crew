@@ -1,3 +1,5 @@
+import type { ReviewDecision } from "./agents/reviewer.js";
+
 export const JOB_STEPS = [
   "discovered",
   "planned",
@@ -23,6 +25,7 @@ export interface JobMetadata {
   readonly runId?: string;
   readonly checkpointId?: string;
   readonly retryCount?: number;
+  readonly reviewDecision?: ReviewDecision;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -60,6 +63,10 @@ export type CrewLogEventType =
   | "run.interrupted"
   | "run.halted"
   | "run.finished"
+  | "run.stop_requested"
+  | "run.stop_file_cleared"
+  | "review.rejected"
+  | "review.unavailable"
   | "run.lock.stale_taken_over"
   | "run.heartbeat"
   | "verifier.push_refused"

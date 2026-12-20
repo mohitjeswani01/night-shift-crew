@@ -124,7 +124,7 @@ describe("SonarQube Verifier", () => {
     });
 
     const res = await verifier.verify({
-      issue: makeIssue(),
+      issue: { ...makeIssue(), runId: "run-pr-test" },
       fix: makeFix(),
       fixer: dummyFixer
     });
@@ -136,6 +136,18 @@ describe("SonarQube Verifier", () => {
     expect(apiCalls.some((c) => c.url.includes("/merge"))).toBe(false);
     expect(apiCalls.find((c) => c.url.includes("/labels"))?.body).toContain("night-shift");
     expect(apiCalls.find((c) => c.url.includes("/comments"))?.body).toContain("Ready for human review");
+
+    const prCreateBody = apiCalls.find((c) => c.method === "POST" && c.url.endsWith("/pulls"))?.body ?? "";
+    expect(prCreateBody).toContain(
+      "https://sonarcloud.io/project/issues?id=acme_app&open=SQ-10"
+    );
+    expect(prCreateBody).toContain("typescript:S1481");
+    expect(prCreateBody).toContain("src/target.ts:2");
+    expect(prCreateBody).toContain("run-pr-test");
+    expect(prCreateBody).toContain("job-1");
+    expect(prCreateBody).toContain(
+      "Opened by Tech Debt Night Crew (built with Tirion, running on Omega). Never merged automatically. A human decides."
+    );
   });
 
   it("reuses existing open PR idempotently and retries once on gate failure before passing", async () => {

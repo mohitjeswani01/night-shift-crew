@@ -102,6 +102,38 @@ export {
   type TimelineEvent
 } from "./run-facts.js";
 export {
+  evaluatePlugTestLogs,
+  formatPlugTestEvidenceBlock,
+  parsePlugTestArgs,
+  runPlugTest,
+  type PlugKillWhen,
+  type PlugTestArgs,
+  type PlugTestEvaluation,
+  type RunPlugTestOptions
+} from "./plug-test.js";
+export {
+  formatCrewStatus,
+  readCrewStatus,
+  runStatusCli,
+  type CrewStatusSnapshot
+} from "./status.js";
+export {
+  clearStopFile,
+  hasStopFile,
+  runStopCli,
+  stopFilePath,
+  writeStopFile
+} from "./stop.js";
+export {
+  ReviewUnavailableError,
+  createOmegaReviewer,
+  evaluateReviewHardChecks,
+  readWorktreeDiff,
+  truncateDiffForReview,
+  type LlmReviewVerdict,
+  type OmegaReviewerOptions
+} from "./reviewer.js";
+export {
   parseRunSummaryArgs,
   runSummaryCli,
   type RunSummaryCliArgs
@@ -210,6 +242,13 @@ export type {
   VerificationResult,
   VerifierAgent
 } from "./agents/verifier.js";
+export type {
+  BehaviorRisk,
+  ReviewDecision,
+  ReviewInput,
+  ReviewVerdict,
+  ReviewerAgent
+} from "./agents/reviewer.js";
 export type {
   PrOpenResult,
   ReportInput,
