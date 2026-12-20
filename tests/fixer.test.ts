@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { execCommand, runGit } from "../src/exec.js";
-import { buildTirionPrompt, createTirionFixer, parseTirionResultJson } from "../src/fixer.js";
+import { buildTirionPrompt, buildTirionSafeEnv, createTirionFixer, parseTirionResultJson } from "../src/fixer.js";
 import { JsonlStepLogger } from "../src/logger.js";
 import type { RunLogEntry } from "../src/types.js";
 
@@ -36,7 +36,7 @@ describe("Fixer and Tirion subagent worker", () => {
 
   afterEach(() => {
     for (const dir of dirs.splice(0)) {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     }
   });
 
@@ -279,6 +279,93 @@ describe("Fixer and Tirion subagent worker", () => {
     expect(readFileSync(join(testFail.worktreePath, "src", "target.ts"), "utf8")).toContain(
       "const unused = 1;"
     );
+  });
+
+  it("strips sensitive parent environment variables and fails fast on deprecated models", async () => {
+    const root = makeRoot();
+    const repoDir = await initTempRepo(root);
+
+    const safeEnv = buildTirionSafeEnv({
+      PATH: "/usr/bin",
+      HOME: "/home/tester",
+      USER: "tester",
+      GITHUB_TOKEN: "ghp_secret",
+      SONAR_TOKEN: "sqp_secret",
+      DISCORD_WEBHOOK_URL: "https://discord.com/api/webhooks/1/2",
+      GEMINI_API_KEY: "gemini_secret",
+      GOOGLE_API_KEY: "google_secret"
+    });
+    expect(safeEnv).toEqual({
+      PATH: "/usr/bin",
+      HOME: "/home/tester",
+      USER: "tester"
+    });
+
+    const originalGithub = process.env.GITHUB_TOKEN;
+    const originalSonar = process.env.SONAR_TOKEN;
+    const originalDiscord = process.env.DISCORD_WEBHOOK_URL;
+    const originalGemini = process.env.GEMINI_API_KEY;
+    process.env.GITHUB_TOKEN = "ghp_parent_secret";
+    process.env.SONAR_TOKEN = "sqp_parent_secret";
+    process.env.DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/9/9";
+    process.env.GEMINI_API_KEY = "AIzaParentSecret";
+
+    try {
+      const cleanWithParentSecrets = createTirionFixer({
+        targetRepoDir: repoDir,
+        workspacesDir: join(root, "workspaces"),
+        stateDir: join(root, "state"),
+        baseBranch: "main",
+        maxFilesPerFix: 2,
+        maxDiffLines: 50,
+        jobTimeoutMin: 1,
+        tirionCommand: process.execPath,
+        tirionBaseArgs: [STUB_CLI],
+        extraEnv: { TIRION_STUB_MODE: "clean" }
+      });
+
+      const res = await cleanWithParentSecrets.applyFix({
+        jobId: "job-env",
+        issueKey: "SQ-17",
+        rule: "typescript:S1481",
+        message: "Remove unused",
+        filePath: "src/target.ts"
+      });
+      expect(res.status).toBe("fixed");
+
+      const deprecatedWorker = createTirionFixer({
+        targetRepoDir: repoDir,
+        workspacesDir: join(root, "workspaces"),
+        stateDir: join(root, "state"),
+        baseBranch: "main",
+        maxFilesPerFix: 2,
+        maxDiffLines: 50,
+        jobTimeoutMin: 1,
+        tirionCommand: process.execPath,
+        tirionBaseArgs: [STUB_CLI],
+        extraEnv: { TIRION_STUB_MODE: "deprecated_model" }
+      });
+
+      const depRes = await deprecatedWorker.applyFix({
+        jobId: "job-dep",
+        issueKey: "SQ-18",
+        rule: "typescript:S1481",
+        message: "Remove unused",
+        filePath: "src/target.ts"
+      });
+      expect(depRes.status).toBe("failed");
+      expect(depRes.reason).toContain("model_unavailable:");
+      expect(depRes.reason).toContain("model_deprecated");
+    } finally {
+      if (originalGithub === undefined) delete process.env.GITHUB_TOKEN;
+      else process.env.GITHUB_TOKEN = originalGithub;
+      if (originalSonar === undefined) delete process.env.SONAR_TOKEN;
+      else process.env.SONAR_TOKEN = originalSonar;
+      if (originalDiscord === undefined) delete process.env.DISCORD_WEBHOOK_URL;
+      else process.env.DISCORD_WEBHOOK_URL = originalDiscord;
+      if (originalGemini === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = originalGemini;
+    }
   });
 });
 

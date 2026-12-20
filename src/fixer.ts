@@ -15,6 +15,25 @@ import {
   resetWorktree
 } from "./worktree.js";
 
+/**
+ * Explicit environment allowlist forwarded to the Tirion worker child process.
+ * Secrets such as GITHUB_TOKEN, SONAR_TOKEN, DISCORD_WEBHOOK_URL, and GEMINI/GOOGLE
+ * keys are never forwarded; Tirion reads its own login from HOME / TIRION_HOME.
+ */
+export const TIRION_ENV_ALLOWLIST = [
+  "PATH",
+  "HOME",
+  "USER",
+  "LANG",
+  "TERM",
+  "TMPDIR",
+  "SHELL",
+  "TIRION_HOME"
+] as const;
+
+const MODEL_UNAVAILABLE_PATTERN =
+  /model_deprecated|model_not_found|model.*deprecated|unknown model|not available/i;
+
 export interface TirionResultSummary {
   readonly status: string;
   readonly exitCode?: number;
@@ -35,10 +54,33 @@ export interface TirionFixerOptions {
   readonly tirionProvider?: string;
   readonly tirionModel?: string;
   readonly targetTestCommand?: string;
+  readonly sourceEnv?: NodeJS.ProcessEnv;
   readonly extraEnv?: Readonly<Record<string, string>>;
   readonly logger?: JsonlStepLogger;
   readonly runCommand?: CommandRunner;
   readonly subagentRunner?: CommandSubagentRunner;
+}
+
+/**
+ * Build an explicit allowlisted environment for Tirion without leaking host secrets.
+ */
+export function buildTirionSafeEnv(
+  sourceEnv: NodeJS.ProcessEnv = process.env,
+  extraEnv?: Readonly<Record<string, string>>
+): Record<string, string> {
+  const safe: Record<string, string> = {};
+  for (const key of TIRION_ENV_ALLOWLIST) {
+    const val = sourceEnv[key];
+    if (val !== undefined && val.length > 0) {
+      safe[key] = val;
+    }
+  }
+  if (extraEnv) {
+    for (const [key, val] of Object.entries(extraEnv)) {
+      safe[key] = val;
+    }
+  }
+  return safe;
 }
 
 /**
@@ -122,9 +164,9 @@ function buildTirionArgs(
     "--mode",
     "build",
     "--access",
-    "auto",
+    "workspace",
     "--prompt-permission-mode",
-    "auto-approve-ask",
+    "fail-on-ask",
     "--in-process",
     "--ephemeral",
     "--format",
@@ -141,6 +183,24 @@ function buildTirionArgs(
   }
   args.push("--prompt", "-");
   return args;
+}
+
+function classifyFailureReason(
+  parsed: TirionResultSummary | undefined,
+  stderr: string,
+  fallbackError: string | undefined,
+  status: string
+): string {
+  const raw =
+    parsed?.error ??
+    (stderr.trim().length > 0 ? stderr.trim() : undefined) ??
+    fallbackError ??
+    `tirion_${status}`;
+
+  if (MODEL_UNAVAILABLE_PATTERN.test(raw)) {
+    return `model_unavailable: ${raw}`;
+  }
+  return raw;
 }
 
 function logFixEvent(
@@ -182,7 +242,7 @@ async function runTargetTests(
 
 /**
  * Create a FixerAgent that executes headless Tirion inside an isolated git worktree
- * supervised by Omega's SubagentSupervisor.
+ * supervised by Omega's SubagentSupervisor with an explicit allowlisted environment.
  */
 export function createTirionFixer(options: TirionFixerOptions): FixerAgent {
   const runCommand = options.runCommand ?? execCommand;
@@ -213,14 +273,14 @@ export function createTirionFixer(options: TirionFixerOptions): FixerAgent {
         runtime: "code-agent",
         command: options.tirionCommand,
         args: buildTirionArgs(options, worktree.worktreePath, timeoutSec),
-        ...(options.extraEnv !== undefined ? { env: options.extraEnv } : {}),
+        env: buildTirionSafeEnv(options.sourceEnv, options.extraEnv),
         timeoutMs
       });
 
       const sandbox = new LocalSandbox({
         mode: "local",
         root: worktree.worktreePath,
-        inheritEnv: true,
+        inheritEnv: false,
         tempDirectory: "shared"
       });
       const supervisor = new SubagentSupervisor({
@@ -247,10 +307,12 @@ export function createTirionFixer(options: TirionFixerOptions): FixerAgent {
           options.baseBranch,
           runCommand
         );
-        const reason =
-          parsed?.error ??
-          sessionResult.error ??
-          `tirion_${sessionResult.status}`;
+        const reason = classifyFailureReason(
+          parsed,
+          sessionResult.result?.stderr ?? "",
+          sessionResult.error,
+          sessionResult.status
+        );
         logFixEvent(options.logger, issue, "failed", reason, {
           sessionId: sessionResult.id,
           subagentStatus: sessionResult.status
@@ -373,4 +435,3 @@ function checkDiffGuardrails(
   }
   return undefined;
 }
-

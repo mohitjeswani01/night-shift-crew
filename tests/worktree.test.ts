@@ -103,6 +103,13 @@ describe("worktree manager", () => {
 
     await resetWorktree(third.worktreePath, "main", execCommand);
     expect((await measureWorktreeDiff(third.worktreePath, execCommand)).changedFiles).toEqual([]);
+
+    await expect(
+      execCommand("nonexistent-command-xyz-12345", [])
+    ).rejects.toThrow();
+    await expect(
+      runGit(execCommand, repoDir, ["rev-parse", "--verify", "missing-ref-xyz"])
+    ).rejects.toThrow("git rev-parse --verify missing-ref-xyz failed");
   });
 });
 

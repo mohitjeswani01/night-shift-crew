@@ -14,11 +14,10 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
   {
+    files: ["**/*.ts"],
     languageOptions: {
       parserOptions: {
-        projectService: {
-          allowDefaultProject: ["tests/*.ts", "eslint.config.js", "vitest.config.ts"]
-        },
+        project: "./tsconfig.eslint.json",
         tsconfigRootDir: import.meta.dirname
       }
     },
@@ -28,6 +27,9 @@ export default tseslint.config(
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }
       ]
     }
+  },
+  {
+    files: ["eslint.config.js"],
+    ...tseslint.configs.disableTypeChecked
   }
 );
-

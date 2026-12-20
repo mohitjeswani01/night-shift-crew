@@ -17,8 +17,39 @@ const stdinText =
   promptArg === "-" ? readFileSync(0, "utf8") : (promptArg ?? "");
 const mode = process.env.TIRION_STUB_MODE ?? "clean";
 
+const sensitiveKeys = [
+  "GITHUB_TOKEN",
+  "SONAR_TOKEN",
+  "DISCORD_WEBHOOK_URL",
+  "GEMINI_API_KEY",
+  "GOOGLE_API_KEY"
+];
+const leaked = sensitiveKeys.filter((key) => process.env[key] !== undefined);
+if (leaked.length > 0) {
+  console.log(
+    JSON.stringify({
+      schema_version: 1,
+      outcome: { status: "failed" },
+      exit_code: 1,
+      error: `secret_leak_detected:${leaked.join(",")}`
+    })
+  );
+  process.exit(1);
+}
+
 if (mode === "hang") {
   setInterval(() => {}, 1000);
+} else if (mode === "deprecated_model") {
+  console.log(
+    JSON.stringify({
+      schema_version: 1,
+      outcome: { status: "failed" },
+      exit_code: 1,
+      error:
+        'provider request failed: GitHub Copilot 400 Bad Request: The requested model "kimi-k3" has been deprecated and is no longer available. (type=invalid_request_error, code=model_deprecated)'
+    })
+  );
+  process.exit(1);
 } else if (mode === "fail") {
   console.log(
     JSON.stringify({
@@ -65,4 +96,3 @@ if (mode === "hang") {
     })
   );
 }
-
