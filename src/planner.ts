@@ -62,8 +62,7 @@ const DEFAULT_RATE_LIMIT_RETRY_MS = 15_000;
 
 const defaultSleep = (ms: number): Promise<void> =>
   new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    timer.unref();
+    setTimeout(resolve, ms);
   });
 
 function isRateLimitError(error: unknown): boolean {
