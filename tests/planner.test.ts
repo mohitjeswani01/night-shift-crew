@@ -150,5 +150,31 @@ describe("Planner guardrails and Omega LLM triage", () => {
     ]);
     expect(result.approved[0]?.reason).toBe("safe_localized_fix");
   });
+
+  it("times out hung LLM calls and rejects empty structured outputs clearly", async () => {
+    const hangingProvider = functionModel({
+      id: "test:hang-planner",
+      respond: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        return { content: "{}" };
+      }
+    });
+    const timeoutPlanner = createOmegaPlanner({
+      provider: hangingProvider,
+      callTimeoutMs: 25
+    });
+    await expect(
+      timeoutPlanner.planBatch({ issues: [makeIssue()] })
+    ).rejects.toThrow("planner_timeout");
+
+    const emptyProvider = functionModel({
+      id: "test:empty-planner",
+      respond: () => ({ content: "" })
+    });
+    const emptyPlanner = createOmegaPlanner({ provider: emptyProvider });
+    await expect(
+      emptyPlanner.planBatch({ issues: [makeIssue()] })
+    ).rejects.toThrow();
+  });
 });
 

@@ -72,6 +72,7 @@ export type CrewLogEventType =
   | "verifier.push_refused"
   | "scout.completed"
   | "planner.completed"
+  | "planner.failed"
   | "job.completed"
   | "reporter.fallback"
   | "reporter.webhook_failed"

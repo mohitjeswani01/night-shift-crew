@@ -1241,27 +1241,52 @@ export async function runNightCrew(
         });
 
         if (freshCandidates.length > 0) {
-          const planned = await agents.getPlanner().planBatch({
-            issues: freshCandidates
-          });
-          for (const entry of [...planned.skipped, ...planned.needsYou]) {
-            agents.seenUnfixableKeys.add(entry.issue.issueKey);
-          }
-          logger.logEvent({
-            event: "planner.completed",
-            runId,
-            data: {
-              approvedCount: planned.approved.length,
-              skippedCount: planned.skipped.length,
-              needsYouCount: planned.needsYou.length,
-              needsYou: planned.needsYou.map((n) => ({
-                issueKey: n.issue.issueKey,
-                type: n.issue.type,
-                reason: n.reason
-              }))
+          try {
+            const planned = await agents.getPlanner().planBatch({
+              issues: freshCandidates
+            });
+            for (const entry of [...planned.skipped, ...planned.needsYou]) {
+              agents.seenUnfixableKeys.add(entry.issue.issueKey);
             }
-          });
-          pendingQueue = [...planned.approved];
+            logger.logEvent({
+              event: "planner.completed",
+              runId,
+              data: {
+                approvedCount: planned.approved.length,
+                skippedCount: planned.skipped.length,
+                needsYouCount: planned.needsYou.length,
+                needsYou: planned.needsYou.map((n) => ({
+                  issueKey: n.issue.issueKey,
+                  type: n.issue.type,
+                  reason: n.reason
+                }))
+              }
+            });
+            pendingQueue = [...planned.approved];
+          } catch (error) {
+            const message =
+              error instanceof Error ? error.message : String(error);
+            logger.logEvent({
+              event: "planner.failed",
+              runId,
+              data: {
+                issueCount: freshCandidates.length,
+                reason: message
+              }
+            });
+            const fatal = classifyFatalError(error);
+            if (fatal !== undefined) {
+              state.haltedReason = fatal;
+              continue;
+            }
+            state.consecutiveFailures += 1;
+            if (
+              state.consecutiveFailures >= state.config.maxConsecutiveFailures
+            ) {
+              state.haltedReason = `consecutive_failures_reached (${String(state.consecutiveFailures)})`;
+              continue;
+            }
+          }
         }
       }
 

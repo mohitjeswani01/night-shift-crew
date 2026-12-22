@@ -792,5 +792,36 @@ describe("night crew unattended runner", () => {
     expect(trimTrailingSlashes(`https://api.github.com${"/".repeat(50_000)}`)).toBe(
       "https://api.github.com"
     );
+
+    // Log planner.failed cleanly and halt on fatal/consecutive planner errors instead of hanging silently
+    const rootPlanErr = makeRoot();
+    const planErrIssue = makeIssue("SQ-PLAN-ERR");
+    const planErrSummary = await runNightCrew({
+      config: makeConfig(rootPlanErr, { maxConsecutiveFailures: 2 }),
+      runId: "run-planner-failed",
+      registerSignals: false,
+      preflightFn: () => Promise.resolve({ passed: true, checks: [] }),
+      fetchOpenPrsFn: () => Promise.resolve({ openCount: 0, issueKeys: new Set() }),
+      scout: {
+        role: "scout",
+        discover: () =>
+          Promise.resolve({
+            totalFetched: 1,
+            skippedInLedger: 0,
+            issues: [planErrIssue],
+            scannedAt: new Date().toISOString()
+          }),
+        fetchIssueByKey: () => Promise.resolve(planErrIssue),
+        fetchRuleDescription: () => Promise.resolve("desc")
+      },
+      planner: {
+        role: "planner",
+        planBatch: () =>
+          Promise.reject(new Error("planner_timeout: LLM returned content: null"))
+      }
+    });
+    expect(planErrSummary.status).toBe("halted");
+    const planErrEvents = readEvents(planErrSummary.logFilePath);
+    expect(planErrEvents.some((e) => e.event === "planner.failed")).toBe(true);
   });
 });

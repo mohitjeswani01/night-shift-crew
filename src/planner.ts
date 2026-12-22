@@ -49,6 +49,36 @@ export type GuardrailDecision =
 export interface OmegaPlannerOptions {
   readonly provider: ModelProvider;
   readonly modelId?: string;
+  readonly callTimeoutMs?: number;
+}
+
+const DEFAULT_PLANNER_CALL_TIMEOUT_MS = 45_000;
+
+async function runWithTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  issueKey: string
+): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(
+            new Error(
+              `planner_timeout: LLM call for ${issueKey} exceeded ${String(timeoutMs)}ms`
+            )
+          );
+        }, timeoutMs);
+        timer.unref();
+      })
+    ]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
 }
 
 /**
@@ -202,6 +232,8 @@ export function createOmegaPlanner(options: OmegaPlannerOptions): PlannerAgent {
     defaultAgent: "tech-debt-planner"
   });
 
+  const callTimeoutMs = options.callTimeoutMs ?? DEFAULT_PLANNER_CALL_TIMEOUT_MS;
+
   return {
     role: "planner",
 
@@ -223,10 +255,22 @@ export function createOmegaPlanner(options: OmegaPlannerOptions): PlannerAgent {
         }
 
         const prompt = buildPlannerPrompt(issue, guard.effortMinutes);
-        const { value } = await app.runJson<LlmPlanVerdict>(
-          "tech-debt-planner",
-          prompt
+        const { value } = await runWithTimeout(
+          app.runJson<LlmPlanVerdict>("tech-debt-planner", prompt),
+          callTimeoutMs,
+          issue.issueKey
         );
+        const rawValue: unknown = value;
+        if (
+          typeof rawValue !== "object" ||
+          rawValue === null ||
+          typeof (rawValue as Partial<LlmPlanVerdict>).safeToAutofix !==
+            "boolean"
+        ) {
+          throw new Error(
+            `Planner returned empty or invalid structured output for ${issue.issueKey} (check if model returns reasoning_content with content: null)`
+          );
+        }
 
         // Hard guardrails override LLM even if LLM approves an oversized effort.
         const llmEffort = Number.isFinite(value.estimatedEffortMin)
