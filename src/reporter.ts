@@ -132,6 +132,80 @@ function collectAllowedUrls(facts: RunFacts): Set<string> {
   return urls;
 }
 
+const URL_STOP_CHARS = new Set([" ", "\t", "\r", "\n", ")", ">", '"', "'"]);
+const URL_TRAILING_PUNCT = new Set([".", ",", ";", ":", "!", "?"]);
+
+function trimTrailingUrlPunctuation(url: string): string {
+  let end = url.length;
+  while (end > 0 && URL_TRAILING_PUNCT.has(url[end - 1] ?? "")) {
+    end -= 1;
+  }
+  return url.slice(0, end);
+}
+
+function extractUrlsAndStrip(text: string): {
+  urls: string[];
+  strippedText: string;
+} {
+  const lower = text.toLowerCase();
+  const urls: string[] = [];
+  const chunks: string[] = [];
+  let cursor = 0;
+  let pos = 0;
+
+  while ((pos = lower.indexOf("http", pos)) !== -1) {
+    if (lower.startsWith("http://", pos) || lower.startsWith("https://", pos)) {
+      const schemeLen = lower.startsWith("https://", pos) ? 8 : 7;
+      let end = pos + schemeLen;
+      while (end < text.length && !URL_STOP_CHARS.has(text[end] ?? "")) {
+        end += 1;
+      }
+      if (end > pos + schemeLen) {
+        chunks.push(text.slice(cursor, pos));
+        urls.push(trimTrailingUrlPunctuation(text.slice(pos, end)));
+        cursor = end;
+        pos = end;
+        continue;
+      }
+    }
+    pos += 4;
+  }
+  chunks.push(text.slice(cursor));
+  return { urls, strippedText: chunks.join("") };
+}
+
+function isAsciiDigit(ch: string): boolean {
+  const code = ch.codePointAt(0) ?? -1;
+  return code >= 48 && code <= 57;
+}
+
+function extractNumbers(text: string): string[] {
+  const nums: string[] = [];
+  let i = 0;
+  while (i < text.length) {
+    if (!isAsciiDigit(text[i] ?? "")) {
+      i += 1;
+      continue;
+    }
+    const start = i;
+    while (i < text.length && isAsciiDigit(text[i] ?? "")) {
+      i += 1;
+    }
+    if (
+      i + 1 < text.length &&
+      text[i] === "." &&
+      isAsciiDigit(text[i + 1] ?? "")
+    ) {
+      i += 1;
+      while (i < text.length && isAsciiDigit(text[i] ?? "")) {
+        i += 1;
+      }
+    }
+    nums.push(text.slice(start, i));
+  }
+  return nums;
+}
+
 /**
  * Validate that every number and URL appearing in an LLM narrative exists in RunFacts.
  */
@@ -141,18 +215,15 @@ export function validateNarrativeAgainstFacts(
 ): NarrativeValidationResult {
   const combined = `${narrative.headline}\n${narrative.oneLiner}\n${narrative.crashStory}`;
   const allowedUrls = collectAllowedUrls(facts);
-  const urls = combined.match(/https?:\/\/[^\s)>"']+/gi) ?? [];
-  for (const rawUrl of urls) {
-    const cleaned = rawUrl.replace(/[.,;:!?]+$/, "");
-    if (!allowedUrls.has(cleaned)) {
-      return { valid: false, reason: `ungrounded_url: ${cleaned}` };
+  const { urls, strippedText } = extractUrlsAndStrip(combined);
+  for (const url of urls) {
+    if (!allowedUrls.has(url)) {
+      return { valid: false, reason: `ungrounded_url: ${url}` };
     }
   }
 
   const allowedNumbers = collectAllowedNumbers(facts);
-  const withoutUrls = combined.replace(/https?:\/\/[^\s)>"']+/gi, "");
-  const nums = withoutUrls.match(/\d+(?:\.\d+)?/g) ?? [];
-  for (const n of nums) {
+  for (const n of extractNumbers(strippedText)) {
     if (!allowedNumbers.has(n)) {
       return { valid: false, reason: `ungrounded_number: ${n}` };
     }

@@ -22,8 +22,8 @@ const SUPPRESSION_PATTERNS: ReadonlyArray<{ label: string; pattern: RegExp }> = 
   { label: "coverage ignore", pattern: /(?:\/\/|\/\*)\s*(?:istanbul|c8|v8)\s+ignore\b/i }
 ];
 
-const TEST_FILE_PATTERN =
-  /(?:^|\/)(?:tests?|__tests__)\/|\.(?:test|spec)\.[^.]+$/i;
+export const TEST_FILE_PATTERN =
+  /((?:^|\/)(?:tests?|__tests__)\/)|(\.(?:test|spec)\.[^.]+$)/i;
 
 const PROTECTED_CONFIG_PATTERN =
   /(?:^|\/)(?:package\.json|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|[^/]+\.lock|\.github\/workflows\/.+|tsconfig[^/]*\.json|eslint\.config\.[^/]+|vitest\.config\.[^/]+|sonar-project\.properties|\.env(?:\.[^/]+)?)$/i;
@@ -96,7 +96,52 @@ function extractDiffSections(
   return sections;
 }
 
-function checkAddedDependencies(diffText: string): boolean {
+const DEP_SECTION_KEYS = [
+  "dependencies",
+  "devDependencies",
+  "peerDependencies",
+  "optionalDependencies"
+] as const;
+
+const DEP_VERSION_PREFIX_CHARS = "^~>=<0123456789*x";
+
+function isDepSectionLine(line: string): boolean {
+  const trimmed = line.trimStart();
+  return DEP_SECTION_KEYS.some((key) => {
+    const quoted = `"${key}"`;
+    return (
+      trimmed.startsWith(quoted) &&
+      trimmed.slice(quoted.length).trimStart().startsWith(":")
+    );
+  });
+}
+
+function isDepVersionLine(line: string): boolean {
+  const colonIdx = line.indexOf(":");
+  if (colonIdx <= 0) {
+    return false;
+  }
+  const before = line.slice(0, colonIdx).trim();
+  if (
+    before.length < 3 ||
+    !before.startsWith('"') ||
+    !before.endsWith('"') ||
+    before.slice(1, -1).includes('"')
+  ) {
+    return false;
+  }
+  let after = line.slice(colonIdx + 1).trim();
+  if (after.endsWith(",")) {
+    after = after.slice(0, -1).trimEnd();
+  }
+  if (after.length < 3 || !after.startsWith('"') || !after.endsWith('"')) {
+    return false;
+  }
+  const firstVersionChar = after[1] ?? "";
+  return firstVersionChar.length === 1 && DEP_VERSION_PREFIX_CHARS.includes(firstVersionChar);
+}
+
+export function checkAddedDependencies(diffText: string): boolean {
   const sections = extractDiffSections(diffText);
   for (const section of sections) {
     if (!LOCKFILE_OR_PKG_PATTERN.test(section.filePath)) {
@@ -104,11 +149,9 @@ function checkAddedDependencies(diffText: string): boolean {
     }
     for (const line of section.addedLines) {
       if (
-        /"(?:dependencies|devDependencies|peerDependencies|optionalDependencies)"\s*:/.test(
-          line
-        ) ||
-        /^\s*"[^"]+"\s*:\s*"[\^~>=<0-9*x].*"\s*,?\s*$/.test(line) ||
-        /"node_modules\//.test(line)
+        isDepSectionLine(line) ||
+        isDepVersionLine(line) ||
+        line.includes('"node_modules/')
       ) {
         return true;
       }

@@ -295,6 +295,21 @@ describe("preflight checks and night-shift label guard", () => {
     const badBranchMap = new Map(badBranchReport.checks.map((c) => [c.name, c]));
     expect(badBranchMap.get("config")?.status).toBe("FAIL");
     expect(badBranchMap.get("target_repo_dir")?.status).toBe("FAIL");
+
+    // Adversarial ~50k trailing slash URL on ensureNightShiftLabel + runPreflight
+    const slashBase = `https://api.github.com${"/".repeat(50_000)}`;
+    const seenUrls: string[] = [];
+    const labelRes = await ensureNightShiftLabel({
+      targetRepo: "acme/widget",
+      githubToken: "gh-tok",
+      githubBaseUrl: slashBase,
+      fetchFn: (url) => {
+        seenUrls.push(typeof url === "string" ? url : url instanceof URL ? url.href : url.url);
+        return Promise.resolve(jsonRes({ name: "night-shift" }, 200));
+      }
+    });
+    expect(labelRes.status).toBe("PASS");
+    expect(seenUrls[0]).toBe("https://api.github.com/repos/acme/widget/labels/night-shift");
   });
 });
 

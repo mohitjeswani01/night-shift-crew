@@ -253,6 +253,14 @@ async function checkSonarQube(
   }
 }
 
+function trimTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.codePointAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
 /**
  * Ensure the `night-shift` label exists on the target GitHub repository,
  * creating it via the API if missing.
@@ -263,9 +271,8 @@ export async function ensureNightShiftLabel(options: {
   readonly githubBaseUrl?: string;
   readonly fetchFn?: HttpFetch;
 }): Promise<PreflightCheckResult> {
-  const githubBase = (options.githubBaseUrl ?? GITHUB_API_BASE).replace(
-    /\/+$/,
-    ""
+  const githubBase = trimTrailingSlashes(
+    options.githubBaseUrl ?? GITHUB_API_BASE
   );
   const fetchFn = options.fetchFn ?? fetch;
   const headers: Record<string, string> = {
@@ -500,13 +507,11 @@ export async function runPreflight(
   const config = options.config ?? loadConfig(env);
   const runCommand = options.runCommand ?? execCommand;
   const fetchFn = options.fetchFn ?? fetch;
-  const githubBase = (options.githubBaseUrl ?? GITHUB_API_BASE).replace(
-    /\/+$/,
-    ""
+  const githubBase = trimTrailingSlashes(
+    options.githubBaseUrl ?? GITHUB_API_BASE
   );
-  const sonarBase = (options.sonarBaseUrl ?? SONAR_API_BASE).replace(
-    /\/+$/,
-    ""
+  const sonarBase = trimTrailingSlashes(
+    options.sonarBaseUrl ?? SONAR_API_BASE
   );
   const crewRepoDir = options.crewRepoDir ?? process.cwd();
   const statfs = options.statfs ?? ((p: string) => statfsSync(p));

@@ -88,7 +88,7 @@ function readJsonlFromDir(runsDir: string, knownFiles: ReadonlySet<string>): Log
   }
   const files = readdirSync(runsDir)
     .filter((f) => f.endsWith(".jsonl") && !knownFiles.has(f))
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
   const records: LogObj[] = [];
   for (const file of files) {
     const raw = readFileSync(join(runsDir, file), "utf8");

@@ -263,6 +263,14 @@ export function classifyFatalError(error: unknown): string | undefined {
   return classifyFatalReason(message);
 }
 
+export function trimTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.codePointAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
 /**
  * Query open PRs on the target repository to track open `night-shift` count and issue keys.
  */
@@ -273,7 +281,7 @@ export async function fetchOpenNightshiftPrs(
   sleep?: SleepFn,
   githubBaseUrl = GITHUB_API_BASE
 ): Promise<OpenNightshiftPrsSummary> {
-  const base = githubBaseUrl.replace(/\/+$/, "");
+  const base = trimTrailingSlashes(githubBaseUrl);
   const issueKeys = new Set<string>();
   let openCount = 0;
   let page = 1;

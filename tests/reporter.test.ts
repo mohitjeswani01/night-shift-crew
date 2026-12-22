@@ -342,6 +342,28 @@ describe("Morning Reporter (Omega agent, validation, HTML/MD, webhook)", () => {
     });
     expect(noneRes.webhookSent).toBe(false);
     expect(readFileSync(noneRes.htmlPath, "utf8")).toContain("#6b7280");
+
+    // Linear URL & number extraction on trailing punctuation, bare "http", and 50k adversarial input
+    const facts = makeFixtureFacts();
+    expect(
+      validateNarrativeAgainstFacts(
+        {
+          headline: "Opened 1 PR, http status ok, http:// bare, 1. done.",
+          oneLiner: "See https://github.com/acme/widget/pull/12;.",
+          crashStory: "0 crashes, span 2.00h."
+        },
+        facts
+      ).valid
+    ).toBe(true);
+
+    const adversarialNar = {
+      headline: `Opened 1 PR ${" ".repeat(25_000)} https://evil.example/${"a".repeat(25_000)}`,
+      oneLiner: "Check 1.",
+      crashStory: "0 crashes."
+    };
+    const advRes = validateNarrativeAgainstFacts(adversarialNar, facts);
+    expect(advRes.valid).toBe(false);
+    expect(advRes.reason).toContain("ungrounded_url:");
   });
 });
 

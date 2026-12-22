@@ -8,6 +8,10 @@ import type { PlannerAgent } from "../src/agents/planner.js";
 import type { ScoutAgent, SonarIssueCandidate } from "../src/agents/scout.js";
 import { execCommand, runGit } from "../src/exec.js";
 import {
+  TEST_FILE_PATTERN,
+  checkAddedDependencies
+} from "../src/reviewer.js";
+import {
   JobStore,
   JsonlStepLogger,
   ReviewUnavailableError,
@@ -471,6 +475,26 @@ describe("Pre-push Reviewer agent (hard checks, Omega LLM review, fail-closed, r
       .split("\n")
       .map((l) => JSON.parse(l) as CrewLogEvent);
     expect(events.some((e) => e.event === "review.unavailable")).toBe(true);
+  });
+
+  it("matches grouped TEST_FILE_PATTERN accurately and checks dependencies linearly on 50k adversarial input", () => {
+    for (const matchPath of ["tests/a.ts", "src/__tests__/b.ts", "c.test.ts", "d.spec.js"]) {
+      expect(TEST_FILE_PATTERN.test(matchPath)).toBe(true);
+    }
+    for (const nonMatchPath of ["src/attests.ts", "src/contest.ts", "latest.ts"]) {
+      expect(TEST_FILE_PATTERN.test(nonMatchPath)).toBe(false);
+    }
+
+    expect(
+      checkAddedDependencies('diff --git a/package.json b/package.json\n+  "lodash": "^4.17.21",\n')
+    ).toBe(true);
+    expect(
+      checkAddedDependencies('diff --git a/package.json b/package.json\n+  "description": "hello",\n+  plain line without colon\n+  badkey: "^1.0.0"\n')
+    ).toBe(false);
+
+    // ~50,000-char adversarial line without trailing quote/version match
+    const adversarial = `diff --git a/package.json b/package.json\n+${" ".repeat(25_000)}"a": "1${" ".repeat(25_000)}\n`;
+    expect(checkAddedDependencies(adversarial)).toBe(false);
   });
 });
 

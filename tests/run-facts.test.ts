@@ -154,6 +154,9 @@ describe("RunFacts and run:summary (using fixture logs)", () => {
     ]);
 
     expect(findLatestRunId(runsDir)).toBe("fixture-run-6h");
+    writeFixtureRunLog(runsDir, "z-fixture-newer", []);
+    expect(findLatestRunId(runsDir)).toBe("z-fixture-newer");
+    rmSync(join(runsDir, "z-fixture-newer.jsonl"));
     const facts = loadRunFacts({ runsDir, stateDir });
     expect(facts.counts.prsOpened).toBe(1);
     expect(facts.counts.gatesPassed).toBe(1);

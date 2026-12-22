@@ -172,7 +172,7 @@ export function findLatestRunId(runsDir: string): string | undefined {
   }
   const files = readdirSync(runsDir)
     .filter((name) => name.endsWith(".jsonl"))
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
   const latest = files.at(-1);
   return latest ? latest.slice(0, -".jsonl".length) : undefined;
 }

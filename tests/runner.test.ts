@@ -6,6 +6,7 @@ import type { FixerAgent } from "../src/agents/fixer.js";
 import type { PlannerAgent } from "../src/agents/planner.js";
 import type { ScoutAgent, SonarIssueCandidate } from "../src/agents/scout.js";
 import type { VerifierAgent } from "../src/agents/verifier.js";
+import { trimTrailingSlashes } from "../src/runner.js";
 import { LockHeldError, acquireRunnerLock } from "../src/lock.js";
 import {
   HttpApiError,
@@ -786,5 +787,10 @@ describe("night crew unattended runner", () => {
       }
     });
     expect(wireSummary.stopReason).toBe("run_duration_elapsed");
+
+    expect(trimTrailingSlashes("https://api.github.com///")).toBe("https://api.github.com");
+    expect(trimTrailingSlashes(`https://api.github.com${"/".repeat(50_000)}`)).toBe(
+      "https://api.github.com"
+    );
   });
 });
