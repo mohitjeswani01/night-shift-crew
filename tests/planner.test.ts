@@ -121,7 +121,8 @@ describe("Planner guardrails and Omega LLM triage", () => {
 
     const planner = createOmegaPlanner({
       provider: model,
-      modelId: "planner-test-model"
+      modelId: "planner-test-model",
+      interCallDelayMs: 0
     });
     const result = await planner.planBatch({
       issues: [
@@ -171,10 +172,55 @@ describe("Planner guardrails and Omega LLM triage", () => {
       id: "test:empty-planner",
       respond: () => ({ content: "" })
     });
-    const emptyPlanner = createOmegaPlanner({ provider: emptyProvider });
+    const emptyPlanner = createOmegaPlanner({
+      provider: emptyProvider,
+      interCallDelayMs: 0
+    });
     await expect(
       emptyPlanner.planBatch({ issues: [makeIssue()] })
     ).rejects.toThrow();
+  });
+
+  it("paces sequential calls with interCallDelayMs and retries 429 RESOURCE_EXHAUSTED using retryDelay", async () => {
+    const sleepCalls: number[] = [];
+    let attempt = 0;
+    const rateLimitProvider = functionModel({
+      id: "test:rl-planner",
+      respond: () => {
+        attempt += 1;
+        if (attempt === 1) {
+          throw new Error("429 RESOURCE_EXHAUSTED retryDelay: 12s");
+        }
+        return {
+          content: JSON.stringify({
+            safeToAutofix: true,
+            reason: "clean",
+            riskScore: 1,
+            estimatedEffortMin: 5
+          })
+        };
+      }
+    });
+
+    const planner = createOmegaPlanner({
+      provider: rateLimitProvider,
+      interCallDelayMs: 4_500,
+      rateLimitMaxRetries: 2,
+      sleep: (ms) => {
+        sleepCalls.push(ms);
+        return Promise.resolve();
+      }
+    });
+
+    const result = await planner.planBatch({
+      issues: [
+        makeIssue({ issueKey: "SQ-RL-1" }),
+        makeIssue({ issueKey: "SQ-RL-2" })
+      ]
+    });
+
+    expect(result.approved).toHaveLength(2);
+    expect(sleepCalls).toEqual([12_500, 4_500]);
   });
 });
 

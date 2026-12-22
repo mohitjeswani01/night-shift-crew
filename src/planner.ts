@@ -50,9 +50,45 @@ export interface OmegaPlannerOptions {
   readonly provider: ModelProvider;
   readonly modelId?: string;
   readonly callTimeoutMs?: number;
+  readonly interCallDelayMs?: number;
+  readonly rateLimitMaxRetries?: number;
+  readonly sleep?: (ms: number) => Promise<void>;
 }
 
 const DEFAULT_PLANNER_CALL_TIMEOUT_MS = 45_000;
+const DEFAULT_INTER_CALL_DELAY_MS = 4_500;
+const DEFAULT_RATE_LIMIT_MAX_RETRIES = 3;
+const DEFAULT_RATE_LIMIT_RETRY_MS = 15_000;
+
+const defaultSleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    timer.unref();
+  });
+
+function isRateLimitError(error: unknown): boolean {
+  const msg = (error instanceof Error ? error.message : String(error)).toLowerCase();
+  return (
+    msg.includes("429") ||
+    msg.includes("resource_exhausted") ||
+    msg.includes("rate limit")
+  );
+}
+
+function parseRetryDelayMs(error: unknown): number {
+  const msg = error instanceof Error ? error.message : String(error);
+  const match = /retry(?:Delay|[_ ]after| in)[^0-9]{0,12}(\d+(?:\.\d+)?)\s*(ms|s)?/i.exec(msg);
+  if (!match?.[1]) {
+    return DEFAULT_RATE_LIMIT_RETRY_MS;
+  }
+  const value = Number(match[1]);
+  if (!Number.isFinite(value) || value <= 0) {
+    return DEFAULT_RATE_LIMIT_RETRY_MS;
+  }
+  const unit = match[2]?.toLowerCase();
+  const ms = unit === "ms" ? value : value * 1000;
+  return Math.max(1_000, Math.min(60_000, Math.ceil(ms) + 500));
+}
 
 async function runWithTimeout<T>(
   promise: Promise<T>,
@@ -233,6 +269,34 @@ export function createOmegaPlanner(options: OmegaPlannerOptions): PlannerAgent {
   });
 
   const callTimeoutMs = options.callTimeoutMs ?? DEFAULT_PLANNER_CALL_TIMEOUT_MS;
+  const interCallDelayMs =
+    options.interCallDelayMs ?? DEFAULT_INTER_CALL_DELAY_MS;
+  const rateLimitMaxRetries =
+    options.rateLimitMaxRetries ?? DEFAULT_RATE_LIMIT_MAX_RETRIES;
+  const sleep = options.sleep ?? defaultSleep;
+
+  async function callPlannerWithRetry(
+    prompt: string,
+    issueKey: string
+  ): Promise<LlmPlanVerdict> {
+    for (let attempt = 0; attempt <= rateLimitMaxRetries; attempt += 1) {
+      try {
+        const { value } = await runWithTimeout(
+          app.runJson<LlmPlanVerdict>("tech-debt-planner", prompt),
+          callTimeoutMs,
+          issueKey
+        );
+        return value;
+      } catch (error) {
+        if (isRateLimitError(error) && attempt < rateLimitMaxRetries) {
+          await sleep(parseRetryDelayMs(error));
+          continue;
+        }
+        throw error;
+      }
+    }
+    throw new Error(`Planner exhausted rate-limit retries for ${issueKey}`);
+  }
 
   return {
     role: "planner",
@@ -241,6 +305,7 @@ export function createOmegaPlanner(options: OmegaPlannerOptions): PlannerAgent {
       const approved: PlannedCandidate[] = [];
       const skipped: SkippedCandidate[] = [];
       const needsYou: SkippedCandidate[] = [];
+      let llmCalls = 0;
 
       for (const issue of input.issues) {
         const guard = evaluateHardGuardrails(issue);
@@ -254,12 +319,13 @@ export function createOmegaPlanner(options: OmegaPlannerOptions): PlannerAgent {
           continue;
         }
 
+        if (llmCalls > 0 && interCallDelayMs > 0) {
+          await sleep(interCallDelayMs);
+        }
+        llmCalls += 1;
+
         const prompt = buildPlannerPrompt(issue, guard.effortMinutes);
-        const { value } = await runWithTimeout(
-          app.runJson<LlmPlanVerdict>("tech-debt-planner", prompt),
-          callTimeoutMs,
-          issue.issueKey
-        );
+        const value = await callPlannerWithRetry(prompt, issue.issueKey);
         const rawValue: unknown = value;
         if (
           typeof rawValue !== "object" ||
