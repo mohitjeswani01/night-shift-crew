@@ -12,6 +12,7 @@ import {
 import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import type { WorkflowRunRecord } from "@future-agi/omega-core";
+import type { ReviewDecision } from "./agents/reviewer.js";
 import { buildDerivedJobState } from "./state-machine.js";
 import type { DerivedJobState, JobMetadata } from "./types.js";
 
@@ -25,6 +26,8 @@ export interface CreateJobInput {
 export interface JobPointerUpdate {
   readonly runId?: string;
   readonly checkpointId?: string;
+  readonly retryCount?: number;
+  readonly reviewDecision?: ReviewDecision;
 }
 
 interface JobStoreFile {
@@ -142,6 +145,12 @@ export class JobStore {
       ...(pointers.runId !== undefined ? { runId: pointers.runId } : {}),
       ...(pointers.checkpointId !== undefined
         ? { checkpointId: pointers.checkpointId }
+        : {}),
+      ...(pointers.retryCount !== undefined
+        ? { retryCount: pointers.retryCount }
+        : {}),
+      ...(pointers.reviewDecision !== undefined
+        ? { reviewDecision: pointers.reviewDecision }
         : {}),
       updatedAt: this.clock().toISOString()
     };

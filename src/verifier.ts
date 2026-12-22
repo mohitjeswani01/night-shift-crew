@@ -43,6 +43,7 @@ export interface SonarVerifierOptions {
 interface GitHubPrResponse {
   readonly number: number;
   readonly html_url: string;
+  readonly labels?: ReadonlyArray<{ readonly name?: string }>;
 }
 
 interface SonarGateConditionRaw {
@@ -102,26 +103,92 @@ function formatFailingConditions(
 
 function buildPrBody(
   issue: FixerIssueInput,
-  fix: FixerResult
+  fix: FixerResult,
+  sonarProjectKey: string
 ): string {
+  const issueUrl = `https://sonarcloud.io/project/issues?id=${encodeURIComponent(sonarProjectKey)}&open=${encodeURIComponent(issue.issueKey)}`;
+  const location =
+    issue.line !== undefined
+      ? `${issue.filePath}:${String(issue.line)}`
+      : issue.filePath;
+  const runId = issue.runId ?? "unknown";
+
   return [
-    `Automated Tech Debt Night Crew fix for SonarQube issue \`${issue.issueKey}\` (\`${issue.rule}\`).`,
+    `## SonarQube Remediation: \`${issue.issueKey}\``,
     "",
-    `- **File**: \`${issue.filePath}\`${issue.line !== undefined ? ` (line ${String(issue.line)})` : ""}`,
-    `- **Changed files**: ${fix.changedFiles.map((f) => `\`${f}\``).join(", ")}`,
-    `- **Diff lines**: ${String(fix.diffLines)}`,
-    `- **Summary**: ${fix.summary}`,
+    `- **SonarQube issue**: [${issue.issueKey}](${issueUrl})`,
+    `- **Rule**: \`${issue.rule}\` — ${issue.message}`,
+    `- **Location**: \`${location}\``,
+    `- **What changed**: ${fix.summary}`,
+    `- **Diff stat**: ${String(fix.changedFiles.length)} file(s) changed (${fix.changedFiles.map((f) => `\`${f}\``).join(", ")}), ${String(fix.diffLines)} diff line(s)`,
+    `- **Run ID**: \`${runId}\``,
+    `- **Job ID**: \`${issue.jobId}\``,
     "",
-    "_Opened automatically; requires human review and merge._"
+    "Opened by Tech Debt Night Crew (built with Tirion, running on Omega). Never merged automatically. A human decides."
   ].join("\n");
+}
+
+export class PushGuardError extends Error {
+  readonly branchName: string;
+
+  constructor(branchName: string, reason: string) {
+    super(`Refused to push branch "${branchName}": ${reason}`);
+    this.name = "PushGuardError";
+    this.branchName = branchName;
+  }
+}
+
+/**
+ * Guard git push targets: only non-empty `nightshift/*` branches (never base branches
+ * or refspec deletions) may be pushed or `--force-with-lease` updated.
+ */
+export function assertNightshiftPushBranch(
+  branchName: string,
+  baseBranch: string
+): void {
+  const trimmed = branchName.trim();
+  if (trimmed !== branchName || trimmed.length === 0) {
+    throw new PushGuardError(branchName, "branch name contains whitespace or is blank");
+  }
+  if (trimmed === baseBranch || trimmed === "main" || trimmed === "master") {
+    throw new PushGuardError(branchName, `refusing to push protected base branch "${trimmed}"`);
+  }
+  if (!trimmed.startsWith("nightshift/") || trimmed.length <= "nightshift/".length) {
+    throw new PushGuardError(branchName, 'branch must start with "nightshift/"');
+  }
+  if (/[\s:~^?*[]|\.\.|^refs\/|^-|\\/.test(trimmed)) {
+    throw new PushGuardError(branchName, "invalid or unsafe refspec characters");
+  }
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const code = trimmed.charCodeAt(i);
+    if (code < 32 || code === 127) {
+      throw new PushGuardError(branchName, "invalid or unsafe refspec characters");
+    }
+  }
 }
 
 async function commitAndPushWorktree(
   worktreePath: string,
   branchName: string,
+  baseBranch: string,
   commitMessage: string,
-  runCommand: CommandRunner
+  runCommand: CommandRunner,
+  logger?: JsonlStepLogger,
+  issue?: FixerIssueInput
 ): Promise<void> {
+  try {
+    assertNightshiftPushBranch(branchName, baseBranch);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    if (logger && issue) {
+      logger.logEvent({
+        event: "verifier.push_refused",
+        runId: issue.jobId,
+        data: { issueKey: issue.issueKey, branchName, reason }
+      });
+    }
+    throw error;
+  }
   const status = await runGit(runCommand, worktreePath, ["status", "--porcelain"]);
   if (status.stdout.trim().length > 0) {
     await runGit(runCommand, worktreePath, ["add", "-A"]);
@@ -204,6 +271,22 @@ export function createSonarVerifier(
     );
   }
 
+  async function ensurePrNightShiftLabel(
+    prNumber: number,
+    existingLabels?: ReadonlyArray<{ readonly name?: string }>
+  ): Promise<void> {
+    if (existingLabels?.some((label) => label.name === "night-shift")) {
+      return;
+    }
+    await githubJson<unknown>(
+      `/repos/${options.targetRepo}/issues/${String(prNumber)}/labels`,
+      {
+        method: "POST",
+        body: JSON.stringify({ labels: ["night-shift"] })
+      }
+    );
+  }
+
   async function ensurePullRequest(
     issue: FixerIssueInput,
     fix: FixerResult
@@ -218,6 +301,7 @@ export function createSonarVerifier(
     );
     const first = existing[0];
     if (first !== undefined) {
+      await ensurePrNightShiftLabel(first.number, first.labels);
       return { prNumber: first.number, prUrl: first.html_url };
     }
 
@@ -229,18 +313,12 @@ export function createSonarVerifier(
           title: `fix(sonar): ${issue.issueKey} (${issue.rule})`,
           head: fix.branchName,
           base: options.targetBaseBranch,
-          body: buildPrBody(issue, fix)
+          body: buildPrBody(issue, fix, options.sonarProjectKey)
         })
       }
     );
 
-    await githubJson<unknown>(
-      `/repos/${options.targetRepo}/issues/${String(created.number)}/labels`,
-      {
-        method: "POST",
-        body: JSON.stringify({ labels: ["night-shift"] })
-      }
-    );
+    await ensurePrNightShiftLabel(created.number, created.labels);
 
     return { prNumber: created.number, prUrl: created.html_url };
   }
@@ -311,8 +389,11 @@ export function createSonarVerifier(
       await commitAndPushWorktree(
         fix.worktreePath,
         fix.branchName,
+        options.targetBaseBranch,
         `fix(sonar): resolve ${issue.issueKey} (${issue.rule})`,
-        runCommand
+        runCommand,
+        options.logger,
+        issue
       );
 
       const pr = await ensurePullRequest(issue, fix);
@@ -323,9 +404,13 @@ export function createSonarVerifier(
 
       logStep(options.logger, issue, "verified", "started", pr.prUrl);
       let gate = await pollQualityGate(pr.prNumber);
-      let retried = false;
+      const alreadyRetried = (input.retryCount ?? 0) >= 1;
+      let retried = alreadyRetried;
 
-      if (gate.gateStatus === "ERROR" || gate.gateStatus === "WARN") {
+      if (
+        (gate.gateStatus === "ERROR" || gate.gateStatus === "WARN") &&
+        !alreadyRetried
+      ) {
         retried = true;
         const feedback = formatFailingConditions(gate.conditions);
         const retryFix = await fixer.applyFix({
@@ -333,11 +418,16 @@ export function createSonarVerifier(
           retryFeedback: feedback
         });
         if (retryFix.status === "fixed") {
+          // Durably record retryCount=1 BEFORE pushing so a SIGKILL resume never retries twice.
+          await input.onRetryStart?.();
           await commitAndPushWorktree(
             retryFix.worktreePath,
             retryFix.branchName,
+            options.targetBaseBranch,
             `fix(sonar): retry ${issue.issueKey} after quality gate feedback`,
-            runCommand
+            runCommand,
+            options.logger,
+            issue
           );
           gate = await pollQualityGate(pr.prNumber);
         } else {

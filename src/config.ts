@@ -1,6 +1,8 @@
 import { resolve } from "node:path";
 import type { CrewConfig } from "./types.js";
 
+export const CREW_OWN_REPO = "mohitjeswani01/night-shift-crew";
+
 export class ConfigValidationError extends Error {
   constructor(message: string) {
     super(message);
@@ -185,6 +187,28 @@ export function loadConfig(
   const jobTimeoutMin = readPositiveInt(env, "JOB_TIMEOUT_MIN", 10);
   const cooldownSec = readNonNegativeInt(env, "COOLDOWN_SEC", 15);
   const runDurationHours = readPositiveNumber(env, "RUN_DURATION_HOURS", 6);
+  const idlePollSec = readPositiveInt(env, "IDLE_POLL_SEC", 600);
+  const heartbeatIntervalSec = readPositiveInt(
+    env,
+    "HEARTBEAT_INTERVAL_SEC",
+    300
+  );
+  const maxOpenNightshiftPrs = readPositiveInt(
+    env,
+    "MAX_OPEN_NIGHTSHIFT_PRS",
+    10
+  );
+  const maxConsecutiveFailures = readPositiveInt(
+    env,
+    "MAX_CONSECUTIVE_FAILURES",
+    4
+  );
+  const maxTirionCallsPerRun = readPositiveInt(
+    env,
+    "MAX_TIRION_CALLS_PER_RUN",
+    25
+  );
+  const minFreeDiskMb = readPositiveInt(env, "MIN_FREE_DISK_MB", 500);
   const discordWebhookUrl = readOptionalHttpsUrl(env, "DISCORD_WEBHOOK_URL");
 
   const tirionCommand = readNonBlank(env, "TIRION_COMMAND", "tirion");
@@ -214,6 +238,12 @@ export function loadConfig(
     jobTimeoutMin,
     cooldownSec,
     runDurationHours,
+    idlePollSec,
+    heartbeatIntervalSec,
+    maxOpenNightshiftPrs,
+    maxConsecutiveFailures,
+    maxTirionCallsPerRun,
+    minFreeDiskMb,
     ...(discordWebhookUrl !== undefined ? { discordWebhookUrl } : {}),
     tirionCommand,
     tirionProvider,
@@ -223,12 +253,25 @@ export function loadConfig(
 }
 
 /**
- * Verify that live external API credentials and target repository settings are populated.
+ * Verify that live external API credentials and target repository settings are populated
+ * and that TARGET_REPO does not point at this crew's own repository.
  */
-export function validateLiveConfig(config: CrewConfig): void {
+export function validateLiveConfig(
+  config: CrewConfig,
+  crewRepoSlug: string = CREW_OWN_REPO
+): void {
   if (config.targetRepo === "owner/repo") {
     throw new ConfigValidationError(
       "TARGET_REPO must be set to a real owner/name repository"
+    );
+  }
+  const normalizedTarget = config.targetRepo.trim().toLowerCase();
+  if (
+    normalizedTarget === CREW_OWN_REPO.toLowerCase() ||
+    normalizedTarget === crewRepoSlug.trim().toLowerCase()
+  ) {
+    throw new ConfigValidationError(
+      `TARGET_REPO (${config.targetRepo}) must not equal this crew's own repository (${crewRepoSlug})`
     );
   }
   if (!config.sonarToken) {

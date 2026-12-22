@@ -80,7 +80,8 @@ describe("JobStore and atomic persistence", () => {
     expect(updatedSame.createdAt).toBe(created.createdAt);
     expect(updatedSame.branchName).toBe("fix/sonar-42-v2");
 
-    store1.updatePointers("job-1", { runId: "run-9", checkpointId: "cp-2" });
+    store1.updatePointers("job-1", { runId: "run-9", checkpointId: "cp-2", retryCount: 1 });
+    expect(store1.get("job-1")?.retryCount).toBe(1);
 
     // Confirm no duplicated step completion fields are persisted in jobs.json.
     const rawDisk = JSON.parse(readFileSync(store1.filePath, "utf8")) as {

@@ -1,6 +1,12 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { JobStep, RunLogEntry, StepLogStatus } from "./types.js";
+import type {
+  CrewLogEvent,
+  CrewLogEventType,
+  JobStep,
+  RunLogEntry,
+  StepLogStatus
+} from "./types.js";
 
 const REDACTED = "[REDACTED]";
 const SECRET_KEY_PATTERN =
@@ -23,10 +29,17 @@ export interface StepLogInput {
   readonly issueKey: string;
   readonly step: JobStep;
   readonly status: StepLogStatus;
+  readonly durationMs?: number;
   readonly runId?: string;
   readonly checkpointId?: string;
   readonly detail?: string;
   readonly metadata?: Readonly<Record<string, unknown>>;
+}
+
+export interface EventLogInput {
+  readonly event: CrewLogEventType;
+  readonly runId: string;
+  readonly data?: Readonly<Record<string, unknown>>;
 }
 
 function redactString(value: string, secrets: readonly string[]): string {
@@ -84,7 +97,7 @@ function collectEnvSecrets(env: NodeJS.ProcessEnv): string[] {
 }
 
 /**
- * Timestamped JSONL logger writing one line per job step into runs/.
+ * Timestamped JSONL logger writing one line per step or run lifecycle event into runs/.
  */
 export class JsonlStepLogger {
   readonly logFilePath: string;
@@ -106,10 +119,14 @@ export class JsonlStepLogger {
   logStep(input: StepLogInput): RunLogEntry {
     const rawEntry: RunLogEntry = {
       timestamp: this.clock().toISOString(),
+      event: "job.step",
       jobId: input.jobId,
       issueKey: input.issueKey,
       step: input.step,
       status: input.status,
+      ...(input.durationMs !== undefined
+        ? { durationMs: input.durationMs }
+        : {}),
       ...(input.runId !== undefined ? { runId: input.runId } : {}),
       ...(input.checkpointId !== undefined
         ? { checkpointId: input.checkpointId }
@@ -122,5 +139,17 @@ export class JsonlStepLogger {
     appendFileSync(this.logFilePath, `${JSON.stringify(sanitized)}\n`, "utf8");
     return sanitized;
   }
-}
 
+  logEvent(input: EventLogInput): CrewLogEvent {
+    const rawEvent: CrewLogEvent = {
+      ...(input.data ?? {}),
+      timestamp: this.clock().toISOString(),
+      event: input.event,
+      runId: input.runId
+    };
+
+    const sanitized = sanitizeValue(rawEvent, this.secrets) as CrewLogEvent;
+    appendFileSync(this.logFilePath, `${JSON.stringify(sanitized)}\n`, "utf8");
+    return sanitized;
+  }
+}
