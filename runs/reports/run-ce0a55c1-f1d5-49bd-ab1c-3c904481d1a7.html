@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tech Debt Night Crew — run-ce0a55c1-f1d5-49bd-ab1c-3c904481d1a7</title>
+<style>
+:root{color-scheme:light dark;--bg:#f8fafc;--card:#ffffff;--text:#0f172a;--muted:#475569;--border:#e2e8f0;--accent:#4f46e5}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--text:#f1f5f9;--muted:#94a3b8;--border:#1e293b;--accent:#818cf8}}
+body{margin:0;padding:16px;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:860px;margin:0 auto}
+h1{font-size:1.5rem;margin:0 0 6px}
+h2{font-size:1.1rem;margin:24px 0 10px}
+.sub{color:var(--muted);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px}
+.stat strong{display:block;font-size:1.25rem}
+.stat span{font-size:.8rem;color:var(--muted)}
+.cards{display:grid;grid-template-columns:1fr;gap:10px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px}
+.card-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{color:#fff;font-size:.75rem;padding:2px 8px;border-radius:999px;font-weight:600}
+.tag{display:inline-block;border:1px solid var(--border);border-radius:6px;padding:1px 6px;font-size:.75rem;text-transform:uppercase}
+.timeline{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.timeline li{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px 10px;display:flex;gap:10px;flex-wrap:wrap}
+time{color:var(--muted);font-family:ui-monospace,monospace;font-size:.8rem}
+.list{padding-left:18px;margin:0}
+.meta{margin:6px 0 0;color:var(--muted);font-size:.88rem}
+.muted{color:var(--muted)}
+.ok{color:#16a34a;font-weight:600}
+a{color:var(--accent)}
+code{font-family:ui-monospace,monospace;font-size:.85em;word-break:break-word}
+</style>
+</head>
+<body>
+<main>
+<h1>Tech Debt Night Crew — run-ce0a55c1-f1d5-49bd-ab1c-3c904481d1a7</h1>
+<p><strong>Opened 0 PRs, 0 gates passed, 0 failed, survived 0 crash/resume events.</strong></p>
+<p class="sub">No merges performed — every decision stays with a human reviewer.</p>
+<section class="grid">
+<div class="stat"><strong>0</strong><span>PRs opened</span></div>
+<div class="stat"><strong>0</strong><span>Gates passed</span></div>
+<div class="stat"><strong>0</strong><span>Gates failed</span></div>
+<div class="stat"><strong>5</strong><span>Skipped</span></div>
+<div class="stat"><strong>5</strong><span>Rejected by review</span></div>
+<div class="stat"><strong>0</strong><span>Retries</span></div>
+<div class="stat"><strong>8</strong><span>Tirion calls</span></div>
+<div class="stat"><strong>1h 16m</strong><span>Span</span></div>
+<div class="stat"><strong>0</strong><span>Resumes</span></div>
+</section>
+<h2>Needs you</h2><ul class="list"><li><span class="tag">security</span> <strong>AaKe9hrAUWMfI4pIgoe7</strong> — security_issue_requires_human (VULNERABILITY)</li><li><span class="tag">failed_job</span> <strong>AaKe9hq6UWMfI4pIgoe3</strong> — non-interactive prompt requested permission; rerun with --prompt-permission-mode auto-approve-ask to answer every Ask in this run with Allow/Once, or settle this call durably by adding its rule to your User or Local settings: `[permissions]` `allow = [&quot;NetCommand(npm install *)&quot;]`</li><li><span class="tag">failed_job</span> <strong>AaKe9hpVUWMfI4pIgoes</strong> — non-interactive prompt requested permission; rerun with --prompt-permission-mode auto-approve-ask to answer every Ask in this run with Allow/Once, or settle this call durably by adding its rule to your User or Local settings: `[permissions]` `allow = [&quot;NetCommand(npm install *)&quot;]`</li><li><span class="tag">failed_job</span> <strong>AaKe9hpVUWMfI4pIgoet</strong> — non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching PermissionRequest hook can answer the request</li></ul>
+<h2>Night timeline</h2><ol class="timeline"><li><time>2026-12-22T20:02:47.686Z</time><span>Run started (run-ce0a55c1-f1d5-49bd-ab1c-3c904481d1a7)</span></li><li><time>2026-12-22T21:18:47.865Z</time><span>Run halted (consecutive_failures_reached (8))</span></li></ol>
+<h2>Fixes</h2><div class="cards"><article class="card"><div class="card-top"><strong>AaKe9hq-UWMfI4pIgoe6</strong><span class="badge" style="background:#6b7280">Gate: NONE</span></div><p class="meta"><code>unknown rule</code> · <code>unknown file</code></p><p class="meta"><span class="muted">No PR</span> · 35s</p><p class="meta">Rejected by review: The diff attempts to use the `await` keyword directly inside a `useEffect` callback, which is invalid syntax in JavaScript/React because `useEffect` callback functions cannot be async. This will introduce a syntax or runtime error, failing to correctly resolve the SonarQube issue.</p></article><article class="card"><div class="card-top"><strong>AaKe9hq6UWMfI4pIgoe3</strong><span class="badge" style="background:#6b7280">Gate: NONE</span></div><p class="meta"><code>unknown rule</code> · <code>unknown file</code></p><p class="meta"><span class="muted">No PR</span> · 18s</p></article><article class="card"><div class="card-top"><strong>AaKe9hq6UWMfI4pIgoe4</strong><span class="badge" style="background:#6b7280">Gate: NONE</span></div><p class="meta"><code>unknown rule</code> · <code>unknown file</code></p><p class="meta"><span class="muted">No PR</span> · 23s</p><p class="meta">Rejected by review: The diff modifies a line that already uses `await`, which means the Promise is already handled. Appending `.catch()` after `await` is redundant and atypical for async/await syntax, introducing potential confusion and altered error flow behavior if not carefully structured.</p></article><article class="card"><div class="card-top"><strong>AaKe9hpVUWMfI4pIgoes</strong><span class="badge" style="background:#6b7280">Gate: NONE</span></div><p class="meta"><code>unknown rule</code> · <code>unknown file</code></p><p class="meta"><span class="muted">No PR</span> · 23s</p></article><article class="card"><div class="card-top"><strong>AaKe9hpVUWMfI4pIgoet</strong><span class="badge" style="background:#6b7280">Gate: NONE</span></div><p class="meta"><code>unknown rule</code> · <code>unknown file</code></p><p class="meta"><span class="muted">No PR</span> · 20s</p></article><article class="card"><div class="card-top"><strong>AaKe9hpVUWMfI4pIgoeu</strong><span class="badge" style="background:#6b7280">Gate: NONE</span></div><p class="meta"><code>unknown rule</code> · <code>unknown file</code></p><p class="meta"><span class="muted">No PR</span> · 36s</p><p class="meta">Rejected by review: The diff duplicates form inputs instead of modifying the existing ones, resulting in duplicate Input, Textarea, and Switch components being rendered.</p></article><article class="card"><div class="card-top"><strong>AaKe9hpVUWMfI4pIgoev</strong><span class="badge" style="background:#6b7280">Gate: NONE</span></div><p class="meta"><code>unknown rule</code> · <code>unknown file</code></p><p class="meta"><span class="muted">No PR</span> · 31s</p><p class="meta">Rejected by review: The diff fixes one instance of the SonarQube rule javascript:S6853 by adding an htmlFor and id, but there is an adjacent &lt;label&gt; element on line 94 (&#39;Include Videos&#39;) that remains unassociated and violates the same rule. The scope is incomplete.</p></article><article class="card"><div class="card-top"><strong>AaKe9hpVUWMfI4pIgoew</strong><span class="badge" style="background:#6b7280">Gate: NONE</span></div><p class="meta"><code>unknown rule</code> · <code>unknown file</code></p><p class="meta"><span class="muted">No PR</span> · 23s</p><p class="meta">Rejected by review: The diff introduces a syntax error by adding duplicate &lt;Select&gt; opening tags: &lt;Select id=&#39;difficulty-level&#39;... followed immediately by &lt;Select onValueChange=...</p></article></div>
+<h2>Crash &amp; resume story</h2><p>2026-12-22T21:18:47.865Z: Run halted (consecutive_failures_reached (8))</p>
+<h2>What went wrong</h2><ul class="list"><li>2026-12-22T20:05:17.504Z: AaKe9hq-UWMfI4pIgoe6 rejected_by_review (The diff attempts to use the `await` keyword directly inside a `useEffect` callback, which is invalid syntax in JavaScript/React because `useEffect` callback functions cannot be async. This will introduce a syntax or runtime error, failing to correctly resolve the SonarQube issue.)</li><li>2026-12-22T20:15:40.481Z: AaKe9hq6UWMfI4pIgoe3 ended failed (non-interactive prompt requested permission; rerun with --prompt-permission-mode auto-approve-ask to answer every Ask in this run with Allow/Once, or settle this call durably by adding its rule to your User or Local settings: `[permissions]` `allow = [&quot;NetCommand(npm install *)&quot;]`)</li><li>2026-12-22T20:26:09.289Z: AaKe9hq6UWMfI4pIgoe4 rejected_by_review (The diff modifies a line that already uses `await`, which means the Promise is already handled. Appending `.catch()` after `await` is redundant and atypical for async/await syntax, introducing potential confusion and altered error flow behavior if not carefully structured.)</li><li>2026-12-22T20:36:37.173Z: AaKe9hpVUWMfI4pIgoes ended failed (non-interactive prompt requested permission; rerun with --prompt-permission-mode auto-approve-ask to answer every Ask in this run with Allow/Once, or settle this call durably by adding its rule to your User or Local settings: `[permissions]` `allow = [&quot;NetCommand(npm install *)&quot;]`)</li><li>2026-12-22T20:47:02.032Z: AaKe9hpVUWMfI4pIgoet ended failed (non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching PermissionRequest hook can answer the request)</li><li>2026-12-22T20:57:43.518Z: AaKe9hpVUWMfI4pIgoeu rejected_by_review (The diff duplicates form inputs instead of modifying the existing ones, resulting in duplicate Input, Textarea, and Switch components being rendered.)</li><li>2026-12-22T21:08:19.735Z: AaKe9hpVUWMfI4pIgoev rejected_by_review (The diff fixes one instance of the SonarQube rule javascript:S6853 by adding an htmlFor and id, but there is an adjacent &lt;label&gt; element on line 94 (&#39;Include Videos&#39;) that remains unassociated and violates the same rule. The scope is incomplete.)</li><li>2026-12-22T21:18:47.757Z: AaKe9hpVUWMfI4pIgoew rejected_by_review (The diff introduces a syntax error by adding duplicate &lt;Select&gt; opening tags: &lt;Select id=&#39;difficulty-level&#39;... followed immediately by &lt;Select onValueChange=...)</li><li>2026-12-22T21:18:47.865Z: Run halted (consecutive_failures_reached (8))</li></ul>
+</main>
+</body>
+</html>

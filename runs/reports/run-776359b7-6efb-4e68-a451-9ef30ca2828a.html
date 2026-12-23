@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tech Debt Night Crew — run-776359b7-6efb-4e68-a451-9ef30ca2828a</title>
+<style>
+:root{color-scheme:light dark;--bg:#f8fafc;--card:#ffffff;--text:#0f172a;--muted:#475569;--border:#e2e8f0;--accent:#4f46e5}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--text:#f1f5f9;--muted:#94a3b8;--border:#1e293b;--accent:#818cf8}}
+body{margin:0;padding:16px;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:860px;margin:0 auto}
+h1{font-size:1.5rem;margin:0 0 6px}
+h2{font-size:1.1rem;margin:24px 0 10px}
+.sub{color:var(--muted);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px}
+.stat strong{display:block;font-size:1.25rem}
+.stat span{font-size:.8rem;color:var(--muted)}
+.cards{display:grid;grid-template-columns:1fr;gap:10px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px}
+.card-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{color:#fff;font-size:.75rem;padding:2px 8px;border-radius:999px;font-weight:600}
+.tag{display:inline-block;border:1px solid var(--border);border-radius:6px;padding:1px 6px;font-size:.75rem;text-transform:uppercase}
+.timeline{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.timeline li{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px 10px;display:flex;gap:10px;flex-wrap:wrap}
+time{color:var(--muted);font-family:ui-monospace,monospace;font-size:.8rem}
+.list{padding-left:18px;margin:0}
+.meta{margin:6px 0 0;color:var(--muted);font-size:.88rem}
+.muted{color:var(--muted)}
+.ok{color:#16a34a;font-weight:600}
+a{color:var(--accent)}
+code{font-family:ui-monospace,monospace;font-size:.85em;word-break:break-word}
+</style>
+</head>
+<body>
+<main>
+<h1>Tech Debt Night Crew — run-776359b7-6efb-4e68-a451-9ef30ca2828a</h1>
+<p><strong>Opened 0 PRs, 0 gates passed, 0 failed, survived 2 crash/resume events.</strong></p>
+<p class="sub">Quiet shift — no safe PRs opened, and nothing was faked to fill the morning email.</p>
+<section class="grid">
+<div class="stat"><strong>0</strong><span>PRs opened</span></div>
+<div class="stat"><strong>0</strong><span>Gates passed</span></div>
+<div class="stat"><strong>0</strong><span>Gates failed</span></div>
+<div class="stat"><strong>1</strong><span>Skipped</span></div>
+<div class="stat"><strong>1</strong><span>Rejected by review</span></div>
+<div class="stat"><strong>0</strong><span>Retries</span></div>
+<div class="stat"><strong>0</strong><span>Tirion calls</span></div>
+<div class="stat"><strong>2s</strong><span>Span</span></div>
+<div class="stat"><strong>1</strong><span>Resumes</span></div>
+</section>
+<h2>Needs you</h2><p class="muted">Nothing awaiting action.</p>
+<h2>Night timeline</h2><ol class="timeline"><li><time>2026-12-22T19:29:12.533Z</time><span>Stale lock taken over (previous pid 20978)</span></li><li><time>2026-12-22T19:29:12.537Z</time><span>Run started (run-776359b7-6efb-4e68-a451-9ef30ca2828a)</span></li><li><time>2026-12-22T19:29:12.548Z</time><span>Resumed AaKe9hq-UWMfI4pIgoe5 (job-run-b3036bb5-b065-457c-8059-2a1f5fcc5604-AaKe9hq-UWMfI4pIgoe5) at step 3/6 (last: fixed)</span></li><li><time>2026-12-22T19:29:14.088Z</time><span>Run finished (max_jobs_per_run_reached)</span></li></ol>
+<h2>Fixes</h2><div class="cards"><article class="card"><div class="card-top"><strong>AaKe9hq-UWMfI4pIgoe5</strong><span class="badge" style="background:#6b7280">Gate: NONE</span></div><p class="meta"><code>unknown rule</code> · <code>unknown file</code></p><p class="meta"><span class="muted">No PR</span> · 1s</p><p class="meta">Rejected by review: The diff introduces a new custom variant rule (`@custom-variant dark`) instead of moving an `@import` rule to the top of the stylesheet as required by the SonarQube issue and rule description.; The changes do not resolve the flagged `@import` position issue.</p></article></div>
+<h2>Crash &amp; resume story</h2><p>2026-12-22T19:29:12.533Z: Stale lock taken over (previous pid 20978) | 2026-12-22T19:29:12.548Z: Resumed AaKe9hq-UWMfI4pIgoe5 (job-run-b3036bb5-b065-457c-8059-2a1f5fcc5604-AaKe9hq-UWMfI4pIgoe5) at step 3/6 (last: fixed)</p>
+<h2>What went wrong</h2><ul class="list"><li>2026-12-22T19:29:12.533Z: Stale lock taken over (previous pid 20978)</li><li>2026-12-22T19:29:14.051Z: AaKe9hq-UWMfI4pIgoe5 rejected_by_review (The diff introduces a new custom variant rule (`@custom-variant dark`) instead of moving an `@import` rule to the top of the stylesheet as required by the SonarQube issue and rule description.; The changes do not resolve the flagged `@import` position issue.)</li></ul>
+</main>
+</body>
+</html>

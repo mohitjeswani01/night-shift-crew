@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tech Debt Night Crew — run-4ed96d97-2f6d-4fa5-b9f5-203372d5467f</title>
+<style>
+:root{color-scheme:light dark;--bg:#f8fafc;--card:#ffffff;--text:#0f172a;--muted:#475569;--border:#e2e8f0;--accent:#4f46e5}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--text:#f1f5f9;--muted:#94a3b8;--border:#1e293b;--accent:#818cf8}}
+body{margin:0;padding:16px;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:860px;margin:0 auto}
+h1{font-size:1.5rem;margin:0 0 6px}
+h2{font-size:1.1rem;margin:24px 0 10px}
+.sub{color:var(--muted);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px}
+.stat strong{display:block;font-size:1.25rem}
+.stat span{font-size:.8rem;color:var(--muted)}
+.cards{display:grid;grid-template-columns:1fr;gap:10px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px}
+.card-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{color:#fff;font-size:.75rem;padding:2px 8px;border-radius:999px;font-weight:600}
+.tag{display:inline-block;border:1px solid var(--border);border-radius:6px;padding:1px 6px;font-size:.75rem;text-transform:uppercase}
+.timeline{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.timeline li{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px 10px;display:flex;gap:10px;flex-wrap:wrap}
+time{color:var(--muted);font-family:ui-monospace,monospace;font-size:.8rem}
+.list{padding-left:18px;margin:0}
+.meta{margin:6px 0 0;color:var(--muted);font-size:.88rem}
+.muted{color:var(--muted)}
+.ok{color:#16a34a;font-weight:600}
+a{color:var(--accent)}
+code{font-family:ui-monospace,monospace;font-size:.85em;word-break:break-word}
+</style>
+</head>
+<body>
+<main>
+<h1>Tech Debt Night Crew — run-4ed96d97-2f6d-4fa5-b9f5-203372d5467f</h1>
+<p><strong>Opened 0 PRs, 0 gates passed, 0 failed, survived 0 crash/resume events.</strong></p>
+<p class="sub">Quiet shift — no safe PRs opened, and nothing was faked to fill the morning email.</p>
+<section class="grid">
+<div class="stat"><strong>0</strong><span>PRs opened</span></div>
+<div class="stat"><strong>0</strong><span>Gates passed</span></div>
+<div class="stat"><strong>0</strong><span>Gates failed</span></div>
+<div class="stat"><strong>0</strong><span>Skipped</span></div>
+<div class="stat"><strong>0</strong><span>Rejected by review</span></div>
+<div class="stat"><strong>0</strong><span>Retries</span></div>
+<div class="stat"><strong>0</strong><span>Tirion calls</span></div>
+<div class="stat"><strong>50s</strong><span>Span</span></div>
+<div class="stat"><strong>0</strong><span>Resumes</span></div>
+</section>
+<h2>Needs you</h2><p class="muted">Nothing awaiting action.</p>
+<h2>Night timeline</h2><ol class="timeline"><li><time>2026-12-22T19:30:57.851Z</time><span>Run started (run-4ed96d97-2f6d-4fa5-b9f5-203372d5467f)</span></li><li><time>2026-12-22T19:31:47.623Z</time><span>Run halted (quota_exceeded: Model provider google:gemini-3.5-flash-lite failed: 429 [{
+  &quot;error&quot;: {
+    &quot;code&quot;: 429,
+    &quot;message&quot;: &quot;You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 15, model: gemini-3.5-flash-lite, description: Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 12.56056422s.&quot;,
+    &quot;status&quot;: &quot;RESOURCE_EXHAUSTED&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;@type&quot;: &quot;type.googleapis.com/google.rpc.Help&quot;,
+        &quot;links&quot;: [
+          {
+            &quot;description&quot;: &quot;Learn more about Gemini API quotas&quot;,
+            &quot;url&quot;: &quot;https://aistudio.google.com/docs/rate-limits&quot;
+          }
+        ]
+      },
+      {
+        &quot;@type&quot;: &quot;type.googleapis.com/google.rpc.QuotaFailure&quot;,
+        &quot;violations&quot;: [
+          {
+            &quot;description&quot;: &quot;Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.&quot;,
+            &quot;quotaMetric&quot;: &quot;generativelanguage.googleapis.com/generate_content_free_tier_requests&quot;,
+            &quot;quotaId&quot;: &quot;GenerateRequestsPerMinutePerProjectPerModel-FreeTier&quot;,
+            &quot;quotaDimensions&quot;: {
+              &quot;location&quot;: &quot;global&quot;,
+              &quot;model&quot;: &quot;gemini-3.5-flash-lite&quot;
+            },
+            &quot;quotaValue&quot;: &quot;15&quot;
+          }
+        ]
+      },
+      {
+        &quot;@type&quot;: &quot;type.googleapis.com/google.rpc.RetryInfo&quot;,
+        &quot;retryDelay&quot;: &quot;12s&quot;
+      }
+    ]
+  }
+}
+])</span></li></ol>
+<h2>Fixes</h2><p class="muted">No remediation jobs ran.</p>
+<h2>Crash &amp; resume story</h2><p>2026-12-22T19:31:47.623Z: Run halted (quota_exceeded: Model provider google:gemini-3.5-flash-lite failed: 429 [{
+  &quot;error&quot;: {
+    &quot;code&quot;: 429,
+    &quot;message&quot;: &quot;You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 15, model: gemini-3.5-flash-lite, description: Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 12.56056422s.&quot;,
+    &quot;status&quot;: &quot;RESOURCE_EXHAUSTED&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;@type&quot;: &quot;type.googleapis.com/google.rpc.Help&quot;,
+        &quot;links&quot;: [
+          {
+            &quot;description&quot;: &quot;Learn more about Gemini API quotas&quot;,
+            &quot;url&quot;: &quot;https://aistudio.google.com/docs/rate-limits&quot;
+          }
+        ]
+      },
+      {
+        &quot;@type&quot;: &quot;type.googleapis.com/google.rpc.QuotaFailure&quot;,
+        &quot;violations&quot;: [
+          {
+            &quot;description&quot;: &quot;Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.&quot;,
+            &quot;quotaMetric&quot;: &quot;generativelanguage.googleapis.com/generate_content_free_tier_requests&quot;,
+            &quot;quotaId&quot;: &quot;GenerateRequestsPerMinutePerProjectPerModel-FreeTier&quot;,
+            &quot;quotaDimensions&quot;: {
+              &quot;location&quot;: &quot;global&quot;,
+              &quot;model&quot;: &quot;gemini-3.5-flash-lite&quot;
+            },
+            &quot;quotaValue&quot;: &quot;15&quot;
+          }
+        ]
+      },
+      {
+        &quot;@type&quot;: &quot;type.googleapis.com/google.rpc.RetryInfo&quot;,
+        &quot;retryDelay&quot;: &quot;12s&quot;
+      }
+    ]
+  }
+}
+])</p>
+<h2>What went wrong</h2><ul class="list"><li>2026-12-22T19:31:47.623Z: Run halted (quota_exceeded: Model provider google:gemini-3.5-flash-lite failed: 429 [{
+  &quot;error&quot;: {
+    &quot;code&quot;: 429,
+    &quot;message&quot;: &quot;You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 15, model: gemini-3.5-flash-lite, description: Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 12.56056422s.&quot;,
+    &quot;status&quot;: &quot;RESOURCE_EXHAUSTED&quot;,
+    &quot;details&quot;: [
+      {
+        &quot;@type&quot;: &quot;type.googleapis.com/google.rpc.Help&quot;,
+        &quot;links&quot;: [
+          {
+            &quot;description&quot;: &quot;Learn more about Gemini API quotas&quot;,
+            &quot;url&quot;: &quot;https://aistudio.google.com/docs/rate-limits&quot;
+          }
+        ]
+      },
+      {
+        &quot;@type&quot;: &quot;type.googleapis.com/google.rpc.QuotaFailure&quot;,
+        &quot;violations&quot;: [
+          {
+            &quot;description&quot;: &quot;Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.&quot;,
+            &quot;quotaMetric&quot;: &quot;generativelanguage.googleapis.com/generate_content_free_tier_requests&quot;,
+            &quot;quotaId&quot;: &quot;GenerateRequestsPerMinutePerProjectPerModel-FreeTier&quot;,
+            &quot;quotaDimensions&quot;: {
+              &quot;location&quot;: &quot;global&quot;,
+              &quot;model&quot;: &quot;gemini-3.5-flash-lite&quot;
+            },
+            &quot;quotaValue&quot;: &quot;15&quot;
+          }
+        ]
+      },
+      {
+        &quot;@type&quot;: &quot;type.googleapis.com/google.rpc.RetryInfo&quot;,
+        &quot;retryDelay&quot;: &quot;12s&quot;
+      }
+    ]
+  }
+}
+])</li></ul>
+</main>
+</body>
+</html>
