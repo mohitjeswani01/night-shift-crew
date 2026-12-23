@@ -50,6 +50,16 @@ if (mode === "hang") {
     })
   );
   process.exit(1);
+} else if (mode === "permission_prompt") {
+  console.log(
+    JSON.stringify({
+      schema_version: 1,
+      outcome: { status: "failed" },
+      exit_code: 1,
+      error: "Permission prompt refused in fail-on-ask mode: npm install"
+    })
+  );
+  process.exit(1);
 } else if (mode === "fail") {
   console.log(
     JSON.stringify({

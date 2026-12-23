@@ -74,6 +74,7 @@ export type CrewLogEventType =
   | "planner.completed"
   | "planner.failed"
   | "job.completed"
+  | "job.skipped_needs_permission"
   | "reporter.fallback"
   | "reporter.webhook_failed"
   | "error";

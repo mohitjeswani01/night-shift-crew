@@ -56,7 +56,7 @@ describe("Fixer and Tirion subagent worker", () => {
     expect(prompt).toContain("src/target.ts:2");
     expect(prompt).toContain("Unused local variables should be removed.");
     expect(prompt).toContain("Quality gate failed: 1 code smell remaining.");
-    expect(prompt).toContain("Do NOT run any git commands");
+    expect(prompt).toContain("NEVER run git commands");
 
     expect(
       parseTirionResultJson('noise\n{"outcome":{"status":"completed"},"exit_code":0,"final_text":"ok"}\n')
@@ -366,6 +366,44 @@ describe("Fixer and Tirion subagent worker", () => {
       if (originalGemini === undefined) delete process.env.GEMINI_API_KEY;
       else process.env.GEMINI_API_KEY = originalGemini;
     }
+  });
+
+  it("instructs Tirion not to run install/network/git and classifies permission prompts as skipped_needs_permission", async () => {
+    const prompt = buildTirionPrompt({
+      jobId: "j-perm",
+      issueKey: "SQ-PERM",
+      rule: "typescript:S1481",
+      message: "Remove unused",
+      filePath: "src/target.ts"
+    });
+    expect(prompt).toContain("Edit source files ONLY");
+    expect(prompt).toContain("NEVER run npm/yarn/pnpm install");
+    expect(prompt).toContain("NEVER run any network command");
+
+    const root = makeRoot();
+    const repoDir = await initTempRepo(root);
+    const permFixer = createTirionFixer({
+      targetRepoDir: repoDir,
+      workspacesDir: join(root, "workspaces"),
+      stateDir: join(root, "state"),
+      baseBranch: "main",
+      maxFilesPerFix: 2,
+      maxDiffLines: 50,
+      jobTimeoutMin: 1,
+      tirionCommand: process.execPath,
+      tirionBaseArgs: [STUB_CLI],
+      extraEnv: { TIRION_STUB_MODE: "permission_prompt" }
+    });
+
+    const permRes = await permFixer.applyFix({
+      jobId: "j-perm",
+      issueKey: "SQ-PERM",
+      rule: "typescript:S1481",
+      message: "Remove unused",
+      filePath: "src/target.ts"
+    });
+    expect(permRes.status).toBe("rejected");
+    expect(permRes.reason).toContain("skipped_needs_permission:");
   });
 });
 

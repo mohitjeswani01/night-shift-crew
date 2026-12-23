@@ -34,6 +34,9 @@ export const TIRION_ENV_ALLOWLIST = [
 const MODEL_UNAVAILABLE_PATTERN =
   /model_deprecated|model_not_found|model.*deprecated|unknown model|not available/i;
 
+const PERMISSION_PROMPT_PATTERN =
+  /permission|fail-on-ask|approval required|requires approval|not permitted/i;
+
 export interface TirionResultSummary {
   readonly status: string;
   readonly exitCode?: number;
@@ -105,7 +108,7 @@ export function buildTirionPrompt(issue: FixerIssueInput): string {
     "- Make the SMALLEST possible change that resolves the issue.",
     `- Touch ONLY ${issue.filePath} unless another edit is strictly unavoidable.`,
     "- Preserve existing behavior and formatting.",
-    "- Do NOT run any git commands (no git add, commit, push, checkout, or reset)."
+    "- Edit source files ONLY; NEVER run npm/yarn/pnpm install, NEVER run any network command, and NEVER run git commands (no git add, commit, push, checkout, or reset)."
   );
 
   return lines.join("\n");
@@ -199,6 +202,9 @@ function classifyFailureReason(
 
   if (MODEL_UNAVAILABLE_PATTERN.test(raw)) {
     return `model_unavailable: ${raw}`;
+  }
+  if (PERMISSION_PROMPT_PATTERN.test(raw)) {
+    return `skipped_needs_permission: ${raw}`;
   }
   return raw;
 }
@@ -318,13 +324,17 @@ export function createTirionFixer(options: TirionFixerOptions): FixerAgent {
           subagentStatus: sessionResult.status
         });
         return {
-          status: "failed",
+          status: reason.startsWith("skipped_needs_permission")
+            ? "rejected"
+            : "failed",
           issueKey: issue.issueKey,
           branchName: worktree.branchName,
           worktreePath: worktree.worktreePath,
           changedFiles: [],
           diffLines: 0,
-          summary: `Tirion failed (${sessionResult.status})`,
+          summary: reason.startsWith("skipped_needs_permission")
+            ? "Skipped: Tirion requested interactive permission"
+            : `Tirion failed (${sessionResult.status})`,
           reason,
           sessionId: sessionResult.id
         };

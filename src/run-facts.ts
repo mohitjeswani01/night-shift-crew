@@ -25,6 +25,7 @@ export interface JobFact {
     | "completed"
     | "rejected"
     | "rejected_by_review"
+    | "skipped_needs_permission"
     | "failed"
     | "in_progress";
   readonly retried: boolean;
@@ -67,6 +68,7 @@ export interface RunFacts {
     readonly gatesFailed: number;
     readonly rejected: number;
     readonly rejectedByReview: number;
+    readonly skippedNeedsPermission: number;
     readonly failed: number;
     readonly skipped: number;
     readonly needsYou: number;
@@ -258,6 +260,7 @@ interface MutableJobFact {
     | "completed"
     | "rejected"
     | "rejected_by_review"
+    | "skipped_needs_permission"
     | "failed"
     | "in_progress";
   retried: boolean;
@@ -467,6 +470,7 @@ function buildRunFactsFromRecords(
         outcome === "completed" ||
         outcome === "rejected" ||
         outcome === "rejected_by_review" ||
+        outcome === "skipped_needs_permission" ||
         outcome === "failed"
       ) {
         job.outcome = outcome;
@@ -515,6 +519,13 @@ function buildRunFactsFromRecords(
         whatWentWrong.push(
           `${ts}: ${job.issueKey} rejected_by_review (${revReasons})`
         );
+      } else if (job.outcome === "skipped_needs_permission") {
+        const permReason = job.reason ?? "skipped_needs_permission";
+        skippedIssues.push({
+          issueKey: job.issueKey,
+          reason: permReason
+        });
+        whatWentWrong.push(`${ts}: ${job.issueKey} ${permReason}`);
       } else if (job.outcome === "failed" || job.outcome === "rejected") {
         needsYou.push({
           issueKey: job.issueKey,
@@ -551,6 +562,9 @@ function buildRunFactsFromRecords(
   ).length;
   const rejectedByReview = jobList.filter(
     (j) => j.outcome === "rejected_by_review"
+  ).length;
+  const skippedNeedsPermission = jobList.filter(
+    (j) => j.outcome === "skipped_needs_permission"
   ).length;
   const rejected = jobList.filter((j) => j.outcome === "rejected").length;
   const failed = jobList.filter((j) => j.outcome === "failed").length;
@@ -590,6 +604,7 @@ function buildRunFactsFromRecords(
       gatesFailed,
       rejected,
       rejectedByReview,
+      skippedNeedsPermission,
       failed,
       skipped: Math.max(skippedCount, skippedIssues.length),
       needsYou: needsYou.length,

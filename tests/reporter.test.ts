@@ -37,6 +37,7 @@ function makeFixtureFacts(overrides: Partial<RunFacts> = {}): RunFacts {
       gatesFailed: 0,
       rejected: 0,
       rejectedByReview: 0,
+      skippedNeedsPermission: 0,
       failed: 0,
       skipped: 1,
       needsYou: 1,

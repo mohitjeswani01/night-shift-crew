@@ -72,6 +72,7 @@ export interface RunnerJobCounts {
   failed: number;
   rejected: number;
   rejectedByReview: number;
+  skippedNeedsPermission: number;
   halted: number;
 }
 
@@ -598,12 +599,18 @@ function buildRunnerStepHandlers(params: {
       const verification = asVerificationResult(
         ctx?.completedStepOutputs.verified?.verification
       );
-      let outcome: "completed" | "rejected" | "rejected_by_review" | "failed" =
-        "failed";
+      let outcome:
+        | "completed"
+        | "rejected"
+        | "rejected_by_review"
+        | "skipped_needs_permission"
+        | "failed" = "failed";
       if (verification?.status === "passed") {
         outcome = "completed";
       } else if (verification?.reason === "rejected_by_review") {
         outcome = "rejected_by_review";
+      } else if (fix?.reason?.startsWith("skipped_needs_permission")) {
+        outcome = "skipped_needs_permission";
       } else if (fix?.status === "rejected") {
         outcome = "rejected";
       }
@@ -642,6 +649,19 @@ function buildRunnerStepHandlers(params: {
         runId: params.runId,
         data: summaryData
       });
+      if (outcome === "skipped_needs_permission") {
+        params.logger.logEvent({
+          event: "job.skipped_needs_permission",
+          runId: params.runId,
+          data: {
+            jobId: summaryData.jobId,
+            issueKey: summaryData.issueKey,
+            ...(summaryData.reason !== undefined
+              ? { reason: summaryData.reason }
+              : {})
+          }
+        });
+      }
 
       return {
         step: "reported",
@@ -773,11 +793,18 @@ function createJobOutcomeUpdater(state: ActiveRunState) {
       if (outcome === "rejected_by_review") {
         state.counts.rejectedByReview += 1;
         state.counts.rejected += 1;
-      } else if (outcome === "rejected") {
-        state.counts.rejected += 1;
-      } else {
-        state.counts.failed += 1;
+        return;
       }
+      if (outcome === "skipped_needs_permission") {
+        state.counts.skippedNeedsPermission += 1;
+        state.counts.rejected += 1;
+        return;
+      }
+      if (outcome === "rejected") {
+        state.counts.rejected += 1;
+        return;
+      }
+      state.counts.failed += 1;
       state.consecutiveFailures += 1;
 
       const failedStepError = execResult.run.steps.find(
@@ -1068,7 +1095,14 @@ export async function runNightCrew(
     config,
     logger,
     clock,
-    counts: { completed: 0, failed: 0, rejected: 0, rejectedByReview: 0, halted: 0 },
+    counts: {
+      completed: 0,
+      failed: 0,
+      rejected: 0,
+      rejectedByReview: 0,
+      skippedNeedsPermission: 0,
+      halted: 0
+    },
     heartbeatState: "working",
     tirionCalls: 0,
     jobsAttempted: 0,

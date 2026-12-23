@@ -177,7 +177,37 @@ All logs are timestamped, secret-redacted JSONL lines under `runs/<runId>.jsonl`
 
 ---
 
+## Target Repo
+
+- **Target repository**: `mohitjeswani01/edu-pilot-zerops` (my own repository, chosen for real SonarQube issues).
+
+---
+
+## Run History
+
+Facts below come directly from `runs/*.jsonl` via `npm run run:summary`:
+
+| Run ID | Start (UTC) | End (UTC) | Duration | Jobs by outcome | Why it stopped |
+| --- | --- | --- | --- | --- | --- |
+| `run-b663ac46-3b46-4dd0-a1e3-b04812658724` | `2026-12-22T18:51:17.134Z` | `2026-12-22T18:51:19.277Z` | `2s` | `0 PR(s), 0 gate OK, 0 gate failed, 0 rejected, 0 failed` | Terminated before terminal event (`unknown`) |
+| `run-cfc9e348-99dc-405c-ac65-78b81e202eda` | `2026-12-22T18:54:30.822Z` | `2026-12-22T18:54:32.574Z` | `2s` | `0 PR(s), 0 gate OK, 0 gate failed, 0 rejected, 0 failed` | Terminated before terminal event (`unknown`) |
+| `run-44546568-e3ea-4e3a-99ca-fa8a5d252a6e` | `2026-12-22T19:17:53.471Z` | `2026-12-22T19:17:55.935Z` | `2s` | `0 PR(s), 0 gate OK, 0 gate failed, 0 rejected, 0 failed` | Terminated before terminal event (`unknown`) |
+| `run-b3036bb5-b065-457c-8059-2a1f5fcc5604` | `2026-12-22T19:24:01.835Z` | `2026-12-22T19:24:58.204Z` | `56s` | `0 PR(s), 0 gate OK, 0 gate failed, 0 rejected, 0 failed` (`1` Tirion call) | Terminated before terminal event (`unknown`) |
+| `run-37c2ca2a-c82f-4b26-8541-82f37d671e3e` | `2026-12-22T19:29:00.570Z` | `2026-12-22T19:29:00.630Z` | `0s` | `0 PR(s), 0 gate OK, 0 gate failed, 0 rejected, 0 failed` (`1` resume) | Terminated before terminal event (`unknown`) |
+| `run-776359b7-6efb-4e68-a451-9ef30ca2828a` | `2026-12-22T19:29:12.533Z` | `2026-12-22T19:29:14.088Z` | `2s` | `0 PR(s), 0 gate OK, 0 gate failed, 1 rejected (rejectedByReview: 1), 0 failed` (`1` resume) | `run.finished`: `max_jobs_per_run_reached` |
+| `run-4ed96d97-2f6d-4fa5-b9f5-203372d5467f` | `2026-12-22T19:30:57.851Z` | `2026-12-22T19:31:47.623Z` | `50s` | `0 PR(s), 0 gate OK, 0 gate failed, 0 rejected, 0 failed` | `run.halted`: `quota_exceeded` (HTTP 429 `gemini-3.5-flash-lite` 15 RPM limit) |
+| `run-8f423a85-151a-4e86-a596-5fd796a33c17` | `2026-12-22T19:41:23.504Z` | `2026-12-22T19:41:25.213Z` | `2s` | `0 PR(s), 0 gate OK, 0 gate failed, 0 rejected, 0 failed` | Terminated before terminal event (`unknown`) |
+| `run-05e987ed-fab1-47ef-8ce2-556bc72f3658` | `2026-12-22T19:43:55.777Z` | `2026-12-22T19:43:57.752Z` | `2s` | `0 PR(s), 0 gate OK, 0 gate failed, 0 rejected, 0 failed` | Terminated before terminal event (`unknown`) |
+| `run-002c50ea-6dd7-4cff-b7b1-f4c86efe1365` | `2026-12-22T19:50:33.004Z` | `2026-12-22T20:00:33.058Z` | `10m 0s` | `0 PR(s), 0 gate OK, 0 gate failed, 0 rejected, 0 failed` | Terminated before terminal event (`unknown`) |
+| `run-ce0a55c1-f1d5-49bd-ab1c-3c904481d1a7` | `2026-12-22T20:02:47.686Z` | `2026-12-22T21:18:47.865Z` | `1h 16m` | `0 PR(s), 0 gate OK, 0 gate failed, 5 rejected (rejectedByReview: 5), 3 failed` (`8` Tirion calls) | `run.halted`: `consecutive_failures_reached (8)` |
+
+---
+
 ## AI Tools Used
 
-- **Tirion** — main build agent used to scaffold, implement, and test this repository (and invoked headlessly as the worker CLI for fixes).
-- **Omega** (`@future-agi/omega-core`, `@future-agi/omega-sdk`, `@future-agi/omega-memory`) — runtime framework for workflows, durable checkpointing, subagent supervision, Planner, and Reporter.
+- **Tirion** — main build tool and the Fixer's runtime.
+- **Omega** (`@future-agi/omega-core`, `@future-agi/omega-sdk`, `@future-agi/omega-memory`) — agent runtime for workflows, durable checkpointing, subagent supervision, Planner, Reviewer, and Reporter.
+- **Google Gemini** (`google:gemini-3.5-flash-lite`) — Omega's Planner, Reviewer, and Reporter model.
+- **GitHub Copilot `gpt-4o-mini`** — Tirion's configured worker model.
+- **Claude (Anthropic)** — planning and prompt-writing.
+- **[Other assistant placeholder]** — replace with any other assistant used.

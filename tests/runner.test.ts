@@ -823,5 +823,104 @@ describe("night crew unattended runner", () => {
     expect(planErrSummary.status).toBe("halted");
     const planErrEvents = readEvents(planErrSummary.logFilePath);
     expect(planErrEvents.some((e) => e.event === "planner.failed")).toBe(true);
+
+    // Circuit breaker: skipped_needs_permission and rejected_by_review must NOT trigger MAX_CONSECUTIVE_FAILURES
+    const rootCb = makeRoot();
+    const cbIssues = ["CB-1", "CB-2", "CB-3"].map(makeIssue);
+    const cbSummary = await runNightCrew({
+      config: makeConfig(rootCb, {
+        maxJobsPerRun: 3,
+        maxConsecutiveFailures: 2
+      }),
+      runId: "run-cb-skip-review",
+      registerSignals: false,
+      runCommand: () => Promise.resolve({ stdout: "", stderr: "", exitCode: 0 }),
+      preflightFn: () => Promise.resolve({ passed: true, checks: [] }),
+      fetchOpenPrsFn: () => Promise.resolve({ openCount: 0, issueKeys: new Set() }),
+      scout: {
+        role: "scout",
+        discover: () =>
+          Promise.resolve({
+            totalFetched: 3,
+            skippedInLedger: 0,
+            issues: cbIssues,
+            scannedAt: new Date().toISOString()
+          }),
+        fetchIssueByKey: (k) => Promise.resolve(makeIssue(k)),
+        fetchRuleDescription: () => Promise.resolve("desc")
+      },
+      planner: {
+        role: "planner",
+        planBatch: ({ issues: batch }) =>
+          Promise.resolve({
+            approved: batch.map((issue) => ({
+              issue,
+              reason: "ok",
+              riskScore: 1,
+              estimatedEffortMin: 5
+            })),
+            skipped: [],
+            needsYou: []
+          })
+      },
+      fixer: {
+        role: "fixer",
+        applyFix: (inp) => {
+          if (inp.issueKey === "CB-1" || inp.issueKey === "CB-2") {
+            return Promise.resolve({
+              status: "rejected",
+              issueKey: inp.issueKey,
+              branchName: `nightshift/fix-${inp.issueKey}`,
+              worktreePath: join(rootCb, "wt"),
+              changedFiles: [],
+              diffLines: 0,
+              summary: "permission prompt",
+              reason: "skipped_needs_permission: npm install"
+            });
+          }
+          return Promise.resolve({
+            status: "fixed",
+            issueKey: inp.issueKey,
+            branchName: `nightshift/fix-${inp.issueKey}`,
+            worktreePath: join(rootCb, "wt"),
+            changedFiles: [inp.filePath],
+            diffLines: 1,
+            summary: "ok"
+          });
+        }
+      },
+      readDiffFn: () => Promise.resolve("+const x = 1;\n"),
+      reviewer: {
+        role: "reviewer",
+        review: () =>
+          Promise.resolve({
+            verdict: "reject",
+            scopeOk: false,
+            behaviorRisk: "high",
+            reasons: ["out of scope"],
+            source: "llm",
+            reviewedAt: new Date().toISOString()
+          })
+      },
+      verifier: {
+        role: "verifier",
+        verify: () => {
+          throw new Error("should not verify rejected jobs");
+        }
+      }
+    });
+
+    expect(cbSummary.status).toBe("finished");
+    expect(cbSummary.counts.skippedNeedsPermission).toBe(2);
+    expect(cbSummary.counts.rejectedByReview).toBe(1);
+    expect(cbSummary.counts.failed).toBe(0);
+    const cbEvents = readEvents(cbSummary.logFilePath);
+    expect(cbEvents.some((e) => e.event === "job.skipped_needs_permission")).toBe(true);
+    const finishedEv = cbEvents.find((e) => e.event === "run.finished");
+    expect(finishedEv?.counts).toMatchObject({
+      skippedNeedsPermission: 2,
+      rejectedByReview: 1,
+      failed: 0
+    });
   });
 });
